@@ -37,7 +37,6 @@
 
 #include "ucg.h"
 
-//static const uint8_t ucg_dev_ssd1351_128x128_init_seq[] PROGMEM = {
 static const ucg_pgm_uint8_t ucg_tft_240x320_ili9341_init_seq[] = {
   UCG_CFG_CD(0,1),				/* DC=0 for command mode, DC=1 for data and args */
   UCG_RST(1),					
@@ -51,12 +50,7 @@ static const ucg_pgm_uint8_t ucg_tft_240x320_ili9341_init_seq[] = {
   
   UCG_C10(0x011),				/* sleep out */
   UCG_DLY_MS(10),
-  //UCG_C10(0x038),				/* idle mode off */
   UCG_C10(0x013),				/* normal display on */
-
-  //UCG_C14(0x0ed, 0x055, 0x001, 0x023, 0x001), 	/* power on sequence control (POR values) */
-  //UCG_C11(0x0f7, 0x020), 		/* pump ratio control (POR value) */
-  
 
   UCG_C10(0x20), 				/* not inverted */
   //UCG_C10(0x21), 				/* inverted */
@@ -64,40 +58,33 @@ static const ucg_pgm_uint8_t ucg_tft_240x320_ili9341_init_seq[] = {
   UCG_C11(0x03a, 0x066), 		/* set pixel format to 18 bit */
   //UCG_C11(0x03a, 0x055), 		/* set pixel format to 16 bit */
 
-  //UCG_C12(0x0b1, 0x000, 0x01b), 	/* frame rate control (POR values) */
-
-  UCG_C14(0x0b6, 0x00a, 0x082 | (1<<5), 0x027, 0x000), 	/* display function control (POR values, except for shift direction bit) */
+  UCG_C14(0x0b6, 0x00a, 0x082 | (1<<5), 0x027, 0x000), 	/* display function control */
   
-  //UCG_C11(0x0b7, 0x006), 		/* entry mode, bit 0: Low voltage detection control (0=off) */
+  /* Power & VCOM tuning (deeper blacks on TN panels) */
+  UCG_C11(0x0c0, 0x023), 		/* power control 1: VRH (try 0x20..0x26) */
+  UCG_C11(0x0c1, 0x010), 		/* power control 2: SAP/BT */
+  UCG_C12(0x0c5, 0x02d, 0x034), 	/* VCOM control 1: lower 1st byte (0x28..0x36) = darker blacks */
+  UCG_C11(0x0c7, 0x082), 		/* VCOM control 2: VMF offset (0x80..0x86, avoid large negative values) */
 
-  UCG_C11(0x0c0, 0x021), 		/* power control 1 (reference voltage level), POR=21 */
-  UCG_C11(0x0c1, 0x002), 		/* power control 2 (step up factor), POR=2 */
-  UCG_C11(0x0c7, 0x0c0), 		/* VCOM control 2, enable VCOM control 1 */
-  UCG_C12(0x0c5, 0x031, 0x03c), 	/* VCOM control 1, POR=31,3C */
-  
-  UCG_C15(0x0cb, 0x039, 0x02c, 0x000, 0x034, 0x002), 	/* power control A (POR values) */
-  UCG_C13(0x0cf, 0x000, 0x081, 0x030), 	/* power control B (POR values) */
+  UCG_C15(0x0cb, 0x039, 0x02c, 0x000, 0x034, 0x002), 	/* power control A */
+  UCG_C13(0x0cf, 0x000, 0x0c1, 0x030), 	/* power control B */
+  UCG_C13(0x0e8, 0x085, 0x000, 0x078), 	/* driver timing control A */
+  UCG_C12(0x0ea, 0x000, 0x000), 	/* driver timing control B */
+  UCG_C14(0x0ed, 0x064, 0x003, 0x012, 0x081), 	/* power on sequence control */
+  UCG_C11(0x0f7, 0x020), 		/* pump ratio control */
 
-  UCG_C13(0x0e8, 0x084, 0x011, 0x07a), 	/* timer driving control A (POR values) */
+  /* Gamma correction */
+  UCG_C11(0x0f2, 0x000), 		/* 3Gamma disable */
+  UCG_C11(0x026, 0x001), 		/* gamma curve selected */
+  0x1f, 0x0e0, 0x00f, 0x02a, 0x028, 0x008, 0x00e, 0x008, 0x054, 0x0a9, 0x043, 0x00a, 0x00f, 0x000, 0x000, 0x000, 0x000,
+  0x1f, 0x0e1, 0x000, 0x015, 0x017, 0x007, 0x011, 0x006, 0x02b, 0x056, 0x03c, 0x005, 0x010, 0x00f, 0x03f, 0x03f, 0x00f,
 
-  UCG_C12(0x0ea, 0x066, 0x000), 	/* timer driving control B (POR values) */
-  //UCG_C12(0x0ea, 0x000, 0x000), 		/* timer driving control B  */
-
-  //UCG_C10(0x28), 				/* display off */
-  //UCG_C11(0x0bf, 0x003), 		/* backlight control 8 */
   UCG_C10(0x029), 				/* display on */
-  //UCG_C11(0x051, 0x07f), 		/* brightness */
-  //UCG_C11(0x053, 0x02c), 		/* control brightness */
-  //UCG_C10(0x028), 				/* display off */
+  UCG_C11(0x036, 0x008), 		/* memory control (BGR) */
+  UCG_C14(0x02a, 0x000, 0x000, 0x000, 0x0ef), 	/* Horizontal GRAM Address Set */
+  UCG_C14(0x02b, 0x000, 0x000, 0x001, 0x03f), 	/* Vertical GRAM Address Set */
+  UCG_C10(0x02c), 				/* Write Data to GRAM */
 
-
-  UCG_C11( 0x036, 0x008),
-  
-  UCG_C14(  0x02a, 0x000, 0x000, 0x000, 0x0ef),              /* Horizontal GRAM Address Set */
-  UCG_C14(  0x02b, 0x000, 0x000, 0x001, 0x03f),              /* Vertical GRAM Address Set */
-  UCG_C10(  0x02c),               /* Write Data to GRAM */
-
-  
   UCG_CS(1),					/* disable chip */
   UCG_END(),					/* end of sequence */
 };

@@ -51,55 +51,39 @@ static const ucg_pgm_uint8_t ucg_tft_240x320_st7789_init_seq[] = {
   
   UCG_C10(0x011),				/* sleep out */
   UCG_DLY_MS(10),
-  //UCG_C10(0x038),				/* idle mode off */
   UCG_C10(0x013),				/* normal display on */
 
-  
-
-
   //UCG_C10(0x20), 				/* not inverted */
-  UCG_C10(0x21), 				/* inverted */
+  UCG_C10(0x21), 				/* inverted (normally black IPS panel) */
 
   UCG_C11(0x03a, 0x066), 		/* set pixel format to 18 bit */
   //UCG_C11(0x03a, 0x055), 		/* set pixel format to 16 bit */
+  UCG_C12(0x0b0, 0x000, 0x0f0), 	/* RAMCTRL: proper 18-bit RGB bit mapping (EPF=3) */
 
-  //UCG_C12(0x0b1, 0x000, 0x01b), 	/* frame rate control (POR values) */
+  /* ST7789V power, VCOM and frame rate settings */
+  UCG_C15(0x0b2, 0x00c, 0x00c, 0x000, 0x033, 0x033), 	/* porch control */
+  UCG_C11(0x0b7, 0x035), 		/* gate control */
+  UCG_C11(0x0bb, 0x01a), 		/* VCOMS setting */
+  UCG_C11(0x0c0, 0x02c), 		/* LCM control */
+  UCG_C11(0x0c2, 0x001), 		/* VDV and VRH command enable */
+  UCG_C11(0x0c3, 0x00f), 		/* VRH set */
+  UCG_C11(0x0c4, 0x020), 		/* VDV set */
+  UCG_C11(0x0c6, 0x00f), 		/* frame rate control (60Hz) */
+  UCG_C12(0x0d0, 0x0a4, 0x0a1), 	/* power control 1 */
 
-  UCG_C14(0x0b6, 0x00a, 0x082 | (1<<5), 0x027, 0x000), 	/* display function control (POR values, except for shift direction bit) */
-  
-  //UCG_C11(0x0b7, 0x006), 		/* entry mode, bit 0: Low voltage detection control (0=off) */
+  /* Gamma curve tuned for IPS INVON */
+  0x1e, 0x0e0, 0x070, 0x004, 0x008, 0x009, 0x009, 0x005, 0x02a, 0x033, 0x041, 0x007, 0x013, 0x013, 0x029, 0x02f,
+  0x1e, 0x0e1, 0x070, 0x003, 0x009, 0x00a, 0x009, 0x006, 0x02b, 0x034, 0x041, 0x007, 0x012, 0x014, 0x028, 0x02e,
 
-  UCG_C11(0x0c0, 0x021), 		/* power control 1 (reference voltage level), POR=21 */
-  UCG_C11(0x0c1, 0x002), 		/* power control 2 (step up factor), POR=2 */
-  UCG_C11(0x0c7, 0x0c0), 		/* VCOM control 2, enable VCOM control 1 */
-  UCG_C12(0x0c5, 0x031, 0x03c), 	/* VCOM control 1, POR=31,3C */
-  
-  UCG_C15(0x0cb, 0x039, 0x02c, 0x000, 0x034, 0x002), 	/* power control A (POR values) */
-  UCG_C13(0x0cf, 0x000, 0x081, 0x030), 	/* power control B (POR values) */
-
-  UCG_C13(0x0e8, 0x084, 0x011, 0x07a), 	/* timer driving control A (POR values) */
-
-  UCG_C12(0x0ea, 0x066, 0x000), 	/* timer driving control B (POR values) */
-  //UCG_C12(0x0ea, 0x000, 0x000), 		/* timer driving control B  */
-
- 
-  //UCG_C10(0x28), 				/* display off */
-  //UCG_C11(0x0bf, 0x003), 		/* backlight control 8 */
   UCG_C10(0x029), 				/* display on */
-  //UCG_C11(0x051, 0x07f), 		/* brightness */
-  //UCG_C11(0x053, 0x02c), 		/* control brightness */
-  //UCG_C10(0x028), 				/* display off */
 
-
-
-  //UCG_C11( 0x036, 0x008),		/* memory control */
-  UCG_C11( 0x036, 0x000),		/* memory control */
+  //UCG_C11(0x036, 0x008),		/* memory control (BGR) */
+  UCG_C11(0x036, 0x000),		/* memory control (RGB) */
   
-  UCG_C14(  0x02a, 0x000, 0x000, 0x000, 0x0ef),              /* Horizontal GRAM Address Set */
-  UCG_C14(  0x02b, 0x000, 0x000, 0x001, 0x03f),              /* Vertical GRAM Address Set */
-  UCG_C10(  0x02c),               /* Write Data to GRAM */
+  UCG_C14(0x02a, 0x000, 0x000, 0x000, 0x0ef), 	/* Horizontal GRAM Address Set */
+  UCG_C14(0x02b, 0x000, 0x000, 0x001, 0x03f), 	/* Vertical GRAM Address Set */
+  UCG_C10(0x02c), 				/* Write Data to GRAM */
 
-  
   UCG_CS(1),					/* disable chip */
   UCG_END(),					/* end of sequence */
 };

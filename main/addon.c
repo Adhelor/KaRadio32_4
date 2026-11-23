@@ -1573,7 +1573,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 			}
 
 			// Encoder 1 or other: normal restart (for BT/WebRadio mode switching)
-			_reboot = true;					 // Set reboot flag to avoid reconnecting to WiFi in app_main
+			_reboot = true; // Set reboot flag to avoid reconnecting to WiFi in app_main
 			extern bool dac_level;
 			extern gpio_num_t dac;
 			if (dac_level && dac != GPIO_NONE)
@@ -2335,6 +2335,7 @@ void task_lcd(void *pvParams)
 	ESP_LOGI(TAG, "task_lcd Started, LCD Type %d", lcd_type);
 	defaultStateScreen = (g_device->options32 & T_TOGGLETIME) ? stime : smain;
 	volume = getIvol();
+	static time_t last_lcd_ts = 0;
 #if CONFIG_DISPLAY_TYPE_COLOR || CONFIG_DISPLAY_TYPE_ALL
 	if (isColor)
 		setVolumeUcg(volume);
@@ -2362,23 +2363,30 @@ void task_lcd(void *pvParams)
 			sleepLcd();
 		}
 
-		if (timerScroll >= 500) // 500 ms
+		if (lcd_type != LCD_NONE)
 		{
-			if (lcd_type != LCD_NONE)
+			if (stateScreen == stime)
+			{
+				if (timestamp != last_lcd_ts)
+				{
+					last_lcd_ts = timestamp;
+					mTscreen = MTREFRESH;
+					drawScreen();
+				}
+			}
+			else if (timerScroll >= 500) // 500 ms
 			{
 				if (stateScreen == smain)
 				{
 					scroll();
-				}
-				if (((stateScreen == stime) || (stateScreen == smain)) && stateScreen != sprogress)
-				{
 					mTscreen = MTREFRESH;
 				} // display time
-
 				drawScreen();
+				timerScroll = 0;
 			}
-			timerScroll = 0;
 		}
+
+
 		if (event_lcd != NULL)
 			while (xQueueReceive(event_lcd, &evt, 0))
 			{

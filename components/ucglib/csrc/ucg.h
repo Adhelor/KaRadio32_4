@@ -129,7 +129,7 @@ typedef uint8_t ucg_fntpgm_uint8_t;
 #define ucg_pgm_read(adr) (*(const ucg_pgm_uint8_t *)(adr)) 
 #define UCG_PSTR(s) ((ucg_pgm_uint8_t *)(s))
 #endif
-
+#define BF_BATCH_PX 32
 
 /*================================================*/
 /* several type and forward definitions */

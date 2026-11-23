@@ -94,7 +94,7 @@ static esp_err_t ucg_spi_transmit(spi_transaction_t *transaction, ucg_spi_tx_sou
 	spi_stats_transactions++;
 	spi_stats_bytes += bytes;
 	spi_stats_source[source]++;
-	/* Update SPI statistics for this transaction 
+	/* Update SPI statistics for this transaction
 	The UCG_SPI_TX_SEQUENCE is used in bitmap path and not used
 	in KaRadio project, so UCG_SPI_TX_BUFFERED have more usage */
 	if (source == UCG_SPI_TX_BUFFERED)
@@ -237,39 +237,50 @@ static esp_err_t ucg_spi_repeat(
 	const uint16_t max_count =
 		ONEBYTEMAX / bytes_per_pixel;
 
-	while (count > 0)
+	uint16_t prefill = (count < max_count) ? count : max_count;
+
+	if (bytes_per_pixel == 2)
 	{
-		uint16_t n = count;
-
-		if (n > max_count)
-			n = max_count;
-
+		uint16_t px16 = (uint16_t)data[0] | ((uint16_t)data[1] << 8);
+		uint16_t *dst16 = (uint16_t *)repeatBuffer;
+		for (uint16_t i = 0; i < prefill; i++)
+		{
+			dst16[i] = px16;
+		}
+	}
+	else
+	{
 		uint8_t *dst = repeatBuffer;
-
-		for (uint16_t i = 0; i < n; i++)
+		for (uint16_t i = 0; i < prefill; i++)
 		{
 			for (uint8_t j = 0; j < bytes_per_pixel; j++)
 			{
 				*dst++ = data[j];
 			}
 		}
+	}
+
+	// spi_device_acquire_bus(handle, portMAX_DELAY);
+
+	while (count > 0)
+	{
+		uint16_t n = (count > max_count) ? max_count : count;
 
 		memset(&trans_desc, 0, sizeof(trans_desc));
-
-		trans_desc.length =
-			n * bytes_per_pixel * 8;
-
+		trans_desc.length = n * bytes_per_pixel * 8;
 		trans_desc.tx_buffer = repeatBuffer;
 
-		esp_err_t err =
-			ucg_spi_transmit(&trans_desc, UCG_SPI_TX_REPEAT);
-
+		esp_err_t err = ucg_spi_transmit(&trans_desc, UCG_SPI_TX_REPEAT);
 		if (err != ESP_OK)
+		{
+			// spi_device_release_bus(handle);
 			return err;
+		}
 
 		count -= n;
 	}
 
+	// spi_device_release_bus(handle);
 	return ESP_OK;
 }
 // IRAM_ATTR
@@ -399,6 +410,8 @@ int16_t ucg_com_hal(ucg_t *ucg, int16_t msg, uint16_t arg, uint8_t *data)
 		break;
 	case UCG_COM_MSG_CHANGE_CD_LINE:
 		//	printf("C");
+		if (lcd_dc_level == (bool)arg)
+			break;
 		if ((ucg->com_status & UCG_COM_STATUS_MASK_CS) == 0)
 		{
 			sendOneByte(UCG_FLUSH_DC);
@@ -499,8 +512,11 @@ int16_t ucg_com_hal(ucg_t *ucg, int16_t msg, uint16_t arg, uint8_t *data)
 		{
 			uint8_t dc_status = (*data == 1);
 			uint16_t batch_len = 0;
-
-			gpio_set_level(ucg_esp32_hal.dc, dc_status);
+			if (lcd_dc_level != (bool)dc_status)
+			{
+				gpio_set_level(ucg_esp32_hal.dc, dc_status);
+				lcd_dc_level = (bool)dc_status;
+			}
 			while (arg > 0 && ((*data == 1) == dc_status) && batch_len < ONEBYTEMAX)
 			{
 				data++;
@@ -512,7 +528,7 @@ int16_t ucg_com_hal(ucg_t *ucg, int16_t msg, uint16_t arg, uint8_t *data)
 			trans_desc.length = 8 * batch_len;
 			trans_desc.tx_buffer = oneByte.data;
 			// ##Debug
-			ESP_LOGI(TAG, "SEQUENCE: dc=%u batch_len=%u arg=%u", dc_status, batch_len, arg);
+			ESP_LOGD(TAG, "SEQUENCE: dc=%u batch_len=%u arg=%u", dc_status, batch_len, arg);
 			ESP_ERROR_CHECK(ucg_spi_transmit(&trans_desc, UCG_SPI_TX_SEQUENCE));
 		}
 	}
