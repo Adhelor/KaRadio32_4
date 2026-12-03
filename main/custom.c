@@ -26,7 +26,7 @@ static uint8_t duty = 0;
 // #define gpioLedBacklight 5
 gpio_num_t lcdb;
 // LedBacklight control a gpio to switch on or off the lcd backlight
-// in addition of the sys.lcdout("x")  configuration for system with battries.
+// in addition of the lcd.out("x")  configuration for system with battries.
 // added by Vadim Polyakovsky
 // Schematic on the KaRadio facebook group:
 // https://www.facebook.com/photo.php?fbid=1971836752872801&set=p.1971836752872801&type=3&ifg=1

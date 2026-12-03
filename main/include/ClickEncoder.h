@@ -93,7 +93,7 @@ typedef struct
   bool isRotAndPress;   
 } Encoder_t;
 
-Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, pcnt_unit_t pcnt_unit);
+Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, uint8_t encoderId, pcnt_unit_t pcnt_unit);
 void setHalfStep(Encoder_t *encoder, uint8_t halfStep);
 #else
 // ---Button defaults-------------------------------------------------------------
@@ -156,7 +156,7 @@ typedef gpio_mode_t pinMode_t;
   } Encoder_t;	  
   
 
-  Encoder_t* ClickEncoderInit(int8_t A, int8_t B, int8_t BTN , bool half);
+  Encoder_t* ClickEncoderInit(int8_t A, int8_t B, int8_t BTN , bool half, uint8_t encoderId);
   void setHalfStep(Encoder_t *enc, bool value);
 #endif
   bool getHalfStep(Encoder_t *enc);

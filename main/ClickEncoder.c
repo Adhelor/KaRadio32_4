@@ -26,17 +26,33 @@
 #include "eeprom.h"
 
 extern struct device_settings *g_device;
-// g_device->options32 Bits 6&7: 00=none, 10=pull-down, 11=pull-up
-static inline gpio_pullup_t get_encoder_pullup(void) {
-    uint8_t encpull = (g_device->options32 >> 6) & 0x03;
-    if (encpull == 3) return GPIO_PULLUP_ENABLE;     // 11: pull-up
-    if (encpull == 2) return GPIO_PULLDOWN_ENABLE;   // 10: pull-down
-    return GPIO_PULLUP_DISABLE;                      // 00 or 01: none
+static inline uint8_t get_encoder_pull(uint8_t encoder_id)
+{
+    if (g_device == NULL)
+        return ENC_PULL_NONE;
+    if (g_device->encoder_pull_magic == ENCODER_PULL_SETTINGS_MAGIC)
+    {
+        uint8_t value = encoder_id == 0 ? g_device->encoder_pull0 : g_device->encoder_pull1;
+        if (value <= ENC_PULL_DOWN)
+            return value;
+    }
+
+    uint8_t legacy_pull = (g_device->options32 >> 6) & 0x03;
+    if (legacy_pull == 3)
+        return ENC_PULL_UP;
+    if (legacy_pull == 2)
+        return ENC_PULL_DOWN;
+    return ENC_PULL_NONE;
 }
-static inline gpio_pulldown_t get_encoder_pulldown(void) {
-    uint8_t encpull = (g_device->options32 >> 6) & 0x03;
-    if (encpull == 2) return GPIO_PULLDOWN_ENABLE;   // 10: pull-down
-    return GPIO_PULLDOWN_DISABLE;                    // others: disable
+
+static inline gpio_pullup_t get_encoder_pullup(uint8_t encoder_id)
+{
+    return get_encoder_pull(encoder_id) == ENC_PULL_UP ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
+}
+
+static inline gpio_pulldown_t get_encoder_pulldown(uint8_t encoder_id)
+{
+    return get_encoder_pull(encoder_id) == ENC_PULL_DOWN ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE;
 }
 #if USE_PCNT_ENCODER
 #include "driver/pcnt.h"
@@ -48,7 +64,7 @@ static uint16_t filterVal = 1000; // 400
 
 // ----------------------------------------------------------------------------
 // static void IRAM_ATTR pcnt_intr_handler(void *arg);
-void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gpio)
+void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gpio, uint8_t encoder_id)
 {
   pcnt_config_t pcnt_config = {
       .pulse_gpio_num = sig_gpio, // Encoder A signal
@@ -95,13 +111,13 @@ void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gp
   gpio_config_t io_conf = {
       .pin_bit_mask = (1ULL << sig_gpio) | (1ULL << ctrl_gpio),
       .mode = GPIO_MODE_INPUT,
-      .pull_up_en = get_encoder_pullup(),     // pull-up resistors?
-      .pull_down_en = get_encoder_pulldown(), // pull-down resistors?
+      .pull_up_en = get_encoder_pullup(encoder_id),
+      .pull_down_en = get_encoder_pulldown(encoder_id),
       .intr_type = GPIO_INTR_DISABLE,
   };
   gpio_config(&io_conf);
 }
-Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, pcnt_unit_t pcnt_unit)
+Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, uint8_t encoder_id, pcnt_unit_t pcnt_unit)
 {
 
   Encoder_t *enc = kmalloc(sizeof(Encoder_t));
@@ -148,7 +164,7 @@ Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, p
   enc->isRotAndPress = false;
 
   // Initialize PCNT for the encoder
-  pcnt_encoder_init(pcnt_unit, A, B);
+  pcnt_encoder_init(pcnt_unit, A, B, encoder_id);
   ESP_LOGI(TAG, "Encoder initialized: A=%d, B=%d, BTN=%d, PCNT_UNIT=%d", A, B, BTN, pcnt_unit);
 
   return enc;
@@ -401,7 +417,7 @@ Button getButton(Encoder_t *enc)
   
 // ----------------------------------------------------------------------------
 
-Encoder_t* ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep)
+Encoder_t* ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, uint8_t encoder_id)
 {
 	
 	Encoder_t* enc = kmalloc(sizeof(Encoder_t));
@@ -426,8 +442,8 @@ Encoder_t* ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep)
 	
 	gpio_config_t gpio_conf;
 	gpio_conf.mode = GPIO_MODE_INPUT;
-	gpio_conf.pull_up_en =  get_encoder_pullup(), //(enc->pinsActive == LOW) ?GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
-	gpio_conf.pull_down_en = get_encoder_pulldown(), //(enc->pinsActive == LOW) ?GPIO_PULLDOWN_DISABLE : GPIO_PULLDOWN_ENABLE;
+	gpio_conf.pull_up_en =  get_encoder_pullup(encoder_id);
+	gpio_conf.pull_down_en = get_encoder_pulldown(encoder_id);
 	gpio_conf.intr_type = GPIO_INTR_DISABLE;
 	
   if (enc->pinA > 0) 

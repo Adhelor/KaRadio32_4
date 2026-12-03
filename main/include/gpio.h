@@ -40,8 +40,8 @@
 #endif
 // status led if any.
 //------------------- 
-// Set the right one with command sys.led
-// GPIO can be changed with command sys.ledgpio("x")
+// Set the right one with command led.mod
+// GPIO can be changed with command led.pin("x")
 #define GPIO_LED	GPIO_NONE		// Flashing led or Playing led
 
 // gpio of the vs1053
@@ -164,7 +164,7 @@ void gpio_get_vs1053(gpio_num_t * xcs,gpio_num_t *rst,gpio_num_t *xdcs,gpio_num_
 void option_get_audio_output(output_mode_t *oom);
 bool option_get_esplay();
 void gpio_get_encoders(gpio_num_t *enca, gpio_num_t *encb, gpio_num_t *encbtn, gpio_num_t *enca1, gpio_num_t *encb1, gpio_num_t *encbtn1);
-void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gpio);
+void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gpio, uint8_t encoder_id);
 void gpio_get_active_buttons(bool *abtn0, bool *abtn1);
 void gpio_get_buttons(gpio_num_t *enca, gpio_num_t *encb, gpio_num_t *encc, gpio_num_t *enca1, gpio_num_t *encb1, gpio_num_t *encc1);
 void gpio_get_joysticks(gpio_num_t *enca,gpio_num_t *enca1);

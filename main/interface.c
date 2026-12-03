@@ -107,8 +107,6 @@ cli.vol: display the current volume. respond with ##CLI.VOL# xxx\r\n\
 cli.vol-: Decrement the volume by 1 \r\n\
 cli.vol+: Increment the volume by 1 \r\n\
 cli.toggle: toggle screen time/main\r\n\
-"};
-static const char stritHELP2[] = {"\
 Every vol command from uart or web or browser respond with ##CLI.VOL#: xxx\r\n\
 \r\n\
 cli.mute: Toggle mute (volume temporarily set to 0 and restored on next call)\r\n\
@@ -119,79 +117,77 @@ cli.sleep(\"x\"):  x in minutes. Start or stop the sleep function.\r\n\
          A value 0 stop the sleep timer\r\n\
          or if no value display the current sleep timer\r\n\
 cli.info: Respond with nameset, all icy, meta, volume and state \r\n\
-      -playing or stopped. Used to refresh the lcd informations \r\n\r\n\
+      -playing or stopped. Used to refresh the lcd informations \r\n\
+"
+};
+static const char stritHELP2[] = {"\
 //////////////////\r\n\
-  System commands\r\n\
+  System commands (sys.*)\r\n\
 //////////////////\r\n\
 sys.uart(\"x\"): Change the baudrate of the uart on the next reset.\r\n\
  Valid x are: 1200, 2400, 4800, 9600, 14400, 19200, 28800, \r\n\
               38400, 57600, 76880, 115200, 230400\r\n\
-sys.i2s: Display the current I2S speed\r\n\
-"};
-
-static const char stritHELP3[] = {"\
-sys.i2s(\"x\"): Change and record the I2S clock speed of the vs1053 GPIO5 MCLK \r\n\
-	of the i2s interface to external dac.\r\n\
-	: 0=48kHz, 1=96kHz, 2=192kHz, other equal 0\r\n\
+sys.i2s and sys.i2s(\"x\"): Display or change the I2S clock speed\r\n\
+  (0=48kHz, 1=96kHz, 2=192kHz).\r\n\
 sys.erase: erase all recorded configuration and stations.\r\n\
 sys.heap: show the ram heap size\r\n\
 sys.boot: reboot.\r\n\
 sys.sleep: Enter deep sleep mode.\r\n\
-sys.patch and sys.patch(\"x\"): Display and Change the status of the vs1053 patch \r\n\
-    - 0 = Patch will not be loaded, 1 or up = Patch will be loaded at power On \r\n\
-sys.led and sys.led(\"x\"): Display and Change the led indication:\r\n\
-     1 = Led is in Play mode (lighted when a station is playing), \r\n\
-     0 = Led is in Blink mode (default)\r\n\
+sys.patch and sys.patch(\"x\"): Display or change the VS1053 patch status.\r\n\
 sys.version: Display the Release and Revision numbers\r\n\
-sys.tzo and sys.tzo(\"x:y\"): Display and Set the timezone offset of your country.\r\n\
+sys.tzo and sys.tzo(\"x:y\"): Display and set the timezone offset.\r\n\
+sys.date: Send a NTP request and display the current locale time\r\n\
+sys.dlog: Display the current log level\r\n\
+sys.logx: Set log level to x (n, v, d, i, w or e)\r\n\
+sys.logt(\"0|1\"): Disable or enable system logs on telnet\r\n\
+sys.log: Debug trace on UART (otherwise no action)\r\n\
+sys.ddmm(\"0|1\"): Set date format (0: MMDD, 1: DDMM)\r\n\
+sys.host and sys.host(\"name\"): Display or change the mDNS hostname\r\n\
+sys.ir and sys.ir(\"x\"): Display or change the IR GPIO\r\n\
+sys.cali[brate]: start a touch screen calibration\r\n\
+sys.conf: Display the label of the csv file\r\n\
+sys.sota and sys.sota(\"x\"): Enable or disable the OTA security PIN\r\n\
+sys.bckp: Force a backup of HW configuration to EEPROM\r\n\
+"};
+
+static const char stritHELP3[] = {"\
+//////////////////\r\n\
+  Display and controls\r\n\
+//////////////////\r\n\
+LCD\r\n\
+lcd.out and lcd.out(\"x\"): LCD off timer in seconds (0 = disabled).\r\n\
+lcd.stp and lcd.stp(\"x\"): LCD off timer in stop mode (0 = disabled).\r\n\
+lcd.blv and lcd.blv(\"x\"): Set the backlight level in percent.\r\n\
+lcd.typ and lcd.typ(\"x\"): Display or change the LCD type (restart required).\r\n\
+lcd.rst and lcd.rst(\"x\"): Display or change LCD reset GPIO (restart required).\r\n\
+lcd.rot and lcd.rot(\"0|1\"): Display or change LCD rotation.\r\n\
+LED\r\n\
+led.mod and led.mod(\"0|1\"): Set LED mode (0 = blink, 1 = play).\r\n\
+led.pin and led.pin(\"x\"): Display or set the LED GPIO (default 4).\r\n\
+led.pol and led.pol(\"0|1\"): Display or set LED polarity.\r\n\
+led.br and led.br(\"1..100\"): Display or set LED brightness.\r\n\
+Encoders\r\n\
+enc.h0 and enc.h0(\"0|1\"): Display or set encoder 0 step mode.\r\n\
+enc.h1 and enc.h1(\"0|1\"): Display or set encoder 1 step mode.\r\n\
+enc.p0 and enc.p0(\"0|1|2\"): Set encoder 0 pull (none, up, down).\r\n\
+enc.p1 and enc.p1(\"0|1|2\"): Set encoder 1 pull (none, up, down).\r\n\
+Encoder pull settings take effect after restart.\r\n\
+Sleep input\r\n\
+sleep.io and sleep.io(\"x\"): Display or change the deep-sleep GPIO (255 = none).\r\n\
+sleep.lvl and sleep.lvl(\"0|1\"): Display or change the sleep trigger level.\r\n\
+UI\r\n\
+ui.slm and ui.slm(\"0|1\"): Display or hide the stereo level meter.\r\n\
+DAC\r\n\
+dac.io and dac.io(\"x\"): Display or change the DAC power pin.\r\n\
+dac.lvl and dac.lvl(\"0|1\"): Display or change the DAC level.\r\n\
+Aliases: lcd.stop/type/reset/rotation, led.mode/gpio/polarity/brightness.\r\n\
 "};
 
 static const char stritHELP4[] = {"\
-sys.date: Send a ntp request and Display the current locale time\r\n\
-sys.dlog: Display the current log level\r\n\
-sys.logx: Set log level to x with x=n for none, v for verbose, d for debug,\r\n\
-          i for info, w for warning, e for error\r\n\
-sys.logt and sys.logt(x\"): Display and Change the log on telnet toggle\r\n\
-         0 = no system log on telnet and 1 = with log\r\n\
-sys.log: do nothing apart a trace on uart (debug use)\r\n\
-sys.lcdout and sys.lcdout(\"x\"): Timer in seconds to switch off the lcd. \r\n\
-           0= no timer\r\n\
-sys.lcdstop and sys.lcdstop(\"x\"): Timer in seconds to switch off the lcd \r\n\
-          on stop mode - 0 = no timer\r\n\
-sys.lcdblv and sys.lcdblv(\"x\"): Value in percent of the backlight.\r\n\
-sys.lcd and sys.lcd(\"x\"): Display and Change the lcd type to x on next reset\r\n\
-sys.rlcd and sys.rlcd(\"x\"): Display and Change the lcd reset GPIO to x on next reset\r\n\
-"};
-
-static const char stritHELP5[] = {"\
-sys.ir and sys.ir(\"x\"): Display and Change the IR GPIO (default 21) to x\r\n\
-sys.sleepio and sys.sleepio(\"x\"): Display and Change the Deep-Sleep GPIO \r\n\
-            (255 = none) to x\r\n\
-sys.sleeplvl and sys.sleeplvl(\"0|1\"): Display and Change the Deep-Sleep\r\n\
- 			trigger level (0 or 1)\r\n\
-sys.ledgpio and sys.ledgpio(\"x\"): Display or set the default Led GPIO (4) to x\r\n\
-sys.ledpola and sys.ledpola(\"x\"): display or set the polarity of the system led\r\n\
-sys.ledbr and sys.ledpbr(\"x\"): display or set the brightness of the system led \r\n\
-          from 1 to 100 \r\n\
-sys.ddmm and sys.ddmm(\"x\"):  Display and Change  the date format.\r\n\
-         0:MMDD, 1:DDMM\r\n\
-sys.show(\"0|1\"): hide or show the stereo audio level meter on the time screen.\r\n\
-sys.host and sys.host(\"your hostname\"): display and change the hostname for mDNS\r\n\
-sys.rotat and sys.rotat(\"x\"): Change and display the lcd rotation option \r\n\
-          (reset needed). 0:no rotation, 1: rotation\r\n\
-sys.henc0 or sys.henc1: Display the current step setting for the encoder. \r\n\
-          Normal= 4 steps/notch, Half: 2 steps/notch\r\n\
-sys.hencx(\"y\") with y=0 Normal, y=1 Half\r\n\
-sys.encpull(\"x\"): Display or set the internal ESP pull-up/pull-down resistors \r\n\
-            for encoders. 0=none, 1=pull-up, 2=pull-down\r\n\
-sys.cali[brate]: start a touch screen calibration\r\n\
-sys.conf: Display the label of the csv file\r\n\
-sys.sota and sys.sota(\"x\"): Display and Change the OTA pin feature\r\n\
-		 0 = PIN disabled, 1 = PIN enabled\r\n\
-sys.bckp Force a backup of HW configuration to EEPROM\r\n\
-sys.dacio and sys.dacio(\"x\"): Display and Change the DAC power pin\r\n\
-sys.daclvl and sys.daclvl(\"x\"): Display and Change the DAC level (0 or 1)\r\n\
-ir.clear(\"YES\"): Display or Clear all custom IR key mappings\r\n\
+//////////////////\r\n\
+  IR commands\r\n\
+//////////////////\r\n\
+ir.clear(\"YES\"): Display or clear all custom IR key mappings\r\n\
 ir.assign: Start interactive assignment of custom IR keys\r\n\
 ir.skip: Skip the current key during interactive assignment\r\n\
 ir.stop: Stop the interactive assignment\r\n\
@@ -1570,47 +1566,76 @@ void syshenc(int nenc, char *s)
 	// Display the updated step resolution
 	syshenc(nenc, (char *)"");
 }
-void sysencpull(char *s)
+static uint8_t legacyEncoderPull(void)
+{
+	uint8_t value = (g_device->options32 & ENCPULL_BITS) >> 6;
+	if (value == 3)
+		return ENC_PULL_UP;
+	if (value == 2)
+		return ENC_PULL_DOWN;
+	return ENC_PULL_NONE;
+}
+
+static void getEncoderPullValues(uint8_t *pull0, uint8_t *pull1)
+{
+	if (g_device->encoder_pull_magic == ENCODER_PULL_SETTINGS_MAGIC &&
+		g_device->encoder_pull0 <= ENC_PULL_DOWN &&
+		g_device->encoder_pull1 <= ENC_PULL_DOWN)
+	{
+		*pull0 = g_device->encoder_pull0;
+		*pull1 = g_device->encoder_pull1;
+		return;
+	}
+
+	*pull0 = legacyEncoderPull();
+	*pull1 = *pull0;
+}
+
+static const char *encoderPullName(uint8_t value)
+{
+	if (value == ENC_PULL_UP)
+		return "pull-up";
+	if (value == ENC_PULL_DOWN)
+		return "pull-down";
+	return "none";
+}
+
+static void saveEncoderPullValues(uint8_t pull0, uint8_t pull1)
+{
+	g_device->encoder_pull0 = pull0;
+	g_device->encoder_pull1 = pull1;
+	g_device->encoder_pull_magic = ENCODER_PULL_SETTINGS_MAGIC;
+}
+
+static void sysencpullOne(uint8_t encoder_id, char *s)
 {
 	char *t = strstr(s, parslashquote);
-	uint8_t encpull = (g_device->options32 & ENCPULL_BITS) >> 6;
+	uint8_t pull0;
+	uint8_t pull1;
+	getEncoderPullValues(&pull0, &pull1);
+	uint8_t value = encoder_id == 0 ? pull0 : pull1;
 
 	if (t == NULL)
 	{
-		// Display current setting
-		if (encpull == 0)
-			kprintf("##Encoder pull: none#\r\n");
-		else if (encpull == 3)
-			kprintf("##Encoder pull: pull-up#\r\n");
-		else if (encpull == 2)
-			kprintf("##Encoder pull: pull-down#\r\n");
-		else
-			kprintf("##Encoder pull: unknown (%d)#\r\n", encpull);
+		kprintf("##Encoder %d pull: %s#\r\n", encoder_id, encoderPullName(value));
 		return;
 	}
 
 	char *t_end = strstr(t, parquoteslash);
-	if (t_end == NULL)
+	if (t_end == NULL || t_end != t + 3 || t[2] < '0' || t[2] > '2')
 	{
 		kprintf(stritCMDERROR);
 		return;
 	}
-	uint8_t value = atoi(t + 2);
 
-	// Clear bits 6 and 7
-	g_device->options32 &= ~ENCPULL_BITS;
-
-	if (value == 1)
-	{ // pull-up
-		g_device->options32 |= ENCPULL_PULLUP;
-	}
-	else if (value == 2)
-	{ // pull-down
-		g_device->options32 |= ENCPULL_PULLDOWN;
-	} // else 0: none (already cleared)
-
+	value = (uint8_t)(t[2] - '0');
+	if (encoder_id == 0)
+		pull0 = value;
+	else
+		pull1 = value;
+	saveEncoderPullValues(pull0, pull1);
 	saveDeviceSettings(g_device);
-	sysencpull((char *)"");
+	kprintf("##Encoder %d pull: %s (restart required)#\r\n", encoder_id, encoderPullName(value));
 }
 
 // display or change the rotation lcd mode
@@ -1732,14 +1757,14 @@ void syslcdblv(char *s)
 	wakeLcd();
 }
 
-void sysShow(char *s)
+static void setAudioMeterVisibility(char *s, const char *response_tag)
 {
 	char *t = strstr(s, parslashquote);
 	bool current_show = g_device->audio_meter_settings_magic != AUDIO_METER_SETTINGS_MAGIC ||
 						g_device->audio_meter_show != 0;
 	if (t == NULL)
 	{
-		kprintf("##SYS.SHOW#: %d\r\n", current_show ? 1 : 0);
+		kprintf("%s %d\r\n", response_tag, current_show ? 1 : 0);
 		return;
 	}
 
@@ -1758,7 +1783,12 @@ void sysShow(char *s)
 		saveDeviceSettings(g_device);
 		wakeLcd();
 	}
-	kprintf("##SYS.SHOW#: %d\r\n", show ? 1 : 0);
+	kprintf("%s %d\r\n", response_tag, show ? 1 : 0);
+}
+
+static void uiSlm(char *s)
+{
+	setAudioMeterVisibility(s, "##UI.SLM#:");
 }
 
 void initLcdTimeouts()
@@ -2333,6 +2363,74 @@ void checkCommand(int size, char *s)
 		else
 			printInfo(tmp);
 	}
+	else if (startsWith("sleep.", tmp))
+	{
+		if (startsWith("io", tmp + 6))
+			syssleepio(tmp);
+		else if (startsWith("lvl", tmp + 6))
+			syssleeplvl(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("ui.", tmp))
+	{
+		if (startsWith("slm", tmp + 3))
+			uiSlm(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("dac.", tmp))
+	{
+		if (startsWith("io", tmp + 4))
+			sysdacio(tmp);
+		else if (startsWith("lvl", tmp + 4))
+			sysdaclvl(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("lcd.", tmp))
+	{
+		if (startsWith("out", tmp + 4))
+			syslcdout(tmp);
+		else if (startsWith("stp", tmp + 4) || startsWith("stop", tmp + 4))
+			syslcdstop(tmp);
+		else if (startsWith("blv", tmp + 4))
+			syslcdblv(tmp);
+		else if (startsWith("typ", tmp + 4) || startsWith("type", tmp + 4))
+			syslcd(tmp);
+		else if (startsWith("rst", tmp + 4) || startsWith("reset", tmp + 4))
+			syslcdrst(tmp);
+		else if (startsWith("rot", tmp + 4) || startsWith("rotation", tmp + 4))
+			sysrotat(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("led.", tmp))
+	{
+		if (startsWith("mod", tmp + 4) || startsWith("mode", tmp + 4))
+			sysled(tmp);
+		else if (startsWith("pin", tmp + 4) || startsWith("gpio", tmp + 4))
+			sysledgpio(tmp);
+		else if (startsWith("pol", tmp + 4) || startsWith("polarity", tmp + 4))
+			sysledpol(tmp);
+		else if (startsWith("br", tmp + 4) || startsWith("brightness", tmp + 4))
+			sysledbr(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("enc.", tmp))
+	{
+		if (startsWith("h0", tmp + 4))
+			syshenc(0, tmp);
+		else if (startsWith("h1", tmp + 4))
+			syshenc(1, tmp);
+		else if (startsWith("p0", tmp + 4) || startsWith("pull0", tmp + 4))
+			sysencpullOne(0, tmp);
+		else if (startsWith("p1", tmp + 4) || startsWith("pull1", tmp + 4))
+			sysencpullOne(1, tmp);
+		else
+			printInfo(tmp);
+	}
 	else if (startsWith("sys.", tmp))
 	{
 		if (startsWith("i2s", tmp + 4))
@@ -2379,22 +2477,6 @@ void checkCommand(int size, char *s)
 			syspatch(tmp);
 		else if (startsWith("ir", tmp + 4))
 			sysir(tmp);
-		else if (startsWith("sleepio", tmp + 4))
-			syssleepio(tmp);
-		else if (startsWith("daclvl", tmp + 4))
-			sysdaclvl(tmp);
-		else if (startsWith("dacio", tmp + 4))
-			sysdacio(tmp);
-		else if (startsWith("sleeplvl", tmp + 4))
-			syssleeplvl(tmp);
-		else if (startsWith("ledg", tmp + 4))
-			sysledgpio(tmp); // ledgpio
-		else if (startsWith("ledpol", tmp + 4))
-			sysledpol(tmp);
-		else if (startsWith("ledbr", tmp + 4))
-			sysledbr(tmp);
-		else if (startsWith("led", tmp + 4))
-			sysled(tmp);
 		else if (startsWith("sota", tmp + 4))
 			syssota(tmp);
 		else if (strcmp(tmp + 4, "date") == 0)
@@ -2427,30 +2509,10 @@ void checkCommand(int size, char *s)
 		}
 		else if (startsWith("log", tmp + 4))
 			; // do nothing
-		else if (startsWith("lcdo", tmp + 4))
-			syslcdout(tmp); // lcdout timer to switch off the lcd
-		else if (startsWith("lcds", tmp + 4))
-			syslcdstop(tmp); // lcdout timer to switch off the lcd on stop state
-		else if (startsWith("lcdb", tmp + 4))
-			syslcdblv(tmp); // lcd back light value
-		else if (startsWith("lcd", tmp + 4))
-			syslcd(tmp);
-		else if (startsWith("rlcd", tmp + 4))
-			syslcdrst(tmp);
 		else if (startsWith("ddmm", tmp + 4))
 			sysddmm(tmp);
-		else if (startsWith("show", tmp + 4))
-			sysShow(tmp);
 		else if (startsWith("host", tmp + 4))
 			hostname(tmp);
-		else if (startsWith("rotat", tmp + 4))
-			sysrotat(tmp);
-		else if (startsWith("henc0", tmp + 4))
-			syshenc(0, tmp);
-		else if (startsWith("henc1", tmp + 4))
-			syshenc(1, tmp);
-		else if (startsWith("encpull", tmp + 4))
-			sysencpull(tmp);
 		else if (startsWith("bckp", tmp + 4))
 		{
 			saveDeviceSettings(g_device);
@@ -2506,8 +2568,6 @@ void checkCommand(int size, char *s)
 			kprintf(stritHELP3);
 			vTaskDelay(pdMS_TO_TICKS(10));
 			kprintf(stritHELP4);
-			vTaskDelay(pdMS_TO_TICKS(10));
-			kprintf(stritHELP5);
 		}
 		else
 			printInfo(tmp);

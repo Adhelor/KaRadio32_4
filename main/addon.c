@@ -1903,18 +1903,18 @@ void initButtonDevices()
 		isEncoder1 = false; // no encoder
 	else
 #if USE_PCNT_ENCODER
-		encoder1 = ClickEncoderInit(enca1, encb1, encbtn1, ((g_device->options32 & T_ENC1) == 0) ? false : true, PCNT_UNIT_1);
+		encoder1 = ClickEncoderInit(enca1, encb1, encbtn1, ((g_device->options32 & T_ENC1) == 0) ? false : true, 1, PCNT_UNIT_1);
 #else
-		encoder1 = ClickEncoderInit(enca1, encb1, encbtn1, ((g_device->options32 & T_ENC1) == 0) ? false : true);
+		encoder1 = ClickEncoderInit(enca1, encb1, encbtn1, ((g_device->options32 & T_ENC1) == 0) ? false : true, 1);
 #endif
 	// Initialize encoder 0
 	if (enca0 == GPIO_NONE)
 		isEncoder0 = false; // no encoder
 	else
 #if USE_PCNT_ENCODER
-		encoder0 = ClickEncoderInit(enca0, encb0, encbtn0, ((g_device->options32 & T_ENC0) == 0) ? false : true, PCNT_UNIT_0);
+		encoder0 = ClickEncoderInit(enca0, encb0, encbtn0, ((g_device->options32 & T_ENC0) == 0) ? false : true, 0, PCNT_UNIT_0);
 #else
-		encoder0 = ClickEncoderInit(enca0, encb0, encbtn0, ((g_device->options32 & T_ENC0) == 0) ? false : true);
+		encoder0 = ClickEncoderInit(enca0, encb0, encbtn0, ((g_device->options32 & T_ENC0) == 0) ? false : true, 0);
 #endif
 	// Get button GPIO pins
 	gpio_get_buttons(&enca0, &encb0, &encbtn0, &enca1, &encb1, &encbtn1);

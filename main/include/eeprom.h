@@ -50,6 +50,10 @@
 
 #define DISPLAY_PALETTE_MAGIC 0x50414C31
 #define AUDIO_METER_SETTINGS_MAGIC 0xA7
+#define ENCODER_PULL_SETTINGS_MAGIC 0xA55A
+#define ENC_PULL_NONE 0
+#define ENC_PULL_UP 1
+#define ENC_PULL_DOWN 2
 typedef enum {
 	DISPLAY_COLOR_HEADER_BACKGROUND,
 	DISPLAY_COLOR_HEADER_TEXT,
@@ -113,7 +117,7 @@ struct device_settings {
 	uint32_t filler;	// timeout in seconds to switch off the lcd. 0 = no timeout
 	uint8_t options32;	// bit0:0 = MMDD, 1 = DDMM  in the time display, bit1: 0= lcd without rotation  1 = lcd rotated 180
 						// bit 2: Half step of encoder0, bit3: Half step of encoder1, bit4: wifi auto reconnect
-						// bit5: TOGGLE time or main screen, bits6&7: encoder pull configuration
+						// bit5: TOGGLE time or main screen, bits6&7: legacy shared encoder pull setting
 	char hostname[HOSTLEN];
 	char ota_server_ip[20];
 	uint32_t tp_calx;
@@ -125,6 +129,9 @@ struct device_settings {
 	uint8_t fav; // favorite station
 	uint8_t audio_meter_settings_magic; // valid only when equal to AUDIO_METER_SETTINGS_MAGIC
 	uint8_t audio_meter_show; // 1 = show, 0 = hide; defaults to show when settings magic is invalid
+	uint8_t encoder_pull0; // 0 = none, 1 = pull-up, 2 = pull-down
+	uint8_t encoder_pull1;
+	uint16_t encoder_pull_magic; // valid only when equal to ENCODER_PULL_SETTINGS_MAGIC
 };// Device_Settings;
 
 struct shoutcast_info {
