@@ -1569,7 +1569,8 @@ static uint8_t audioLevelSegmentCount(uint8_t level)
 }
 
 static void drawAudioLevelSegmentsUcg(uint16_t bar_x, uint16_t bar_y, uint16_t bar_width,
-									  uint16_t bar_height, uint8_t lit_segments)
+									  uint16_t bar_height, uint8_t lit_segments,
+									  uint8_t previous_lit_segments, bool force_redraw)
 {
 	const uint8_t segment_count = 12;
 	const uint8_t segment_gap = 2;
@@ -1581,9 +1582,14 @@ static void drawAudioLevelSegmentsUcg(uint16_t bar_x, uint16_t bar_y, uint16_t b
 	uint16_t top_margin = (bar_height - used_height) / 2;
 	for (uint8_t segment = 0; segment < segment_count; segment++)
 	{
+		bool lit = segment < lit_segments;
+		bool was_lit = segment < previous_lit_segments;
+		if (!force_redraw && lit == was_lit)
+			continue;
+
 		uint16_t segment_y = bar_y + bar_height - top_margin - segment_height -
 							 segment * (segment_height + segment_gap);
-		if (segment < lit_segments)
+		if (lit)
 		{
 			uint8_t battery_percent = segment < 7 ? 100 : (segment < 10 ? 50 : 0);
 			ucg_SetColor(&ucg, 0, CBATTERY_COLOR(battery_percent));
@@ -1623,8 +1629,10 @@ void drawAudioLevelMeterUcg(void)
 	{
 		if (audioLevelMeterDrawn)
 		{
+			ucg_SetClipRange(&ucg, bar_x, bar_y, meter_width, bar_height);
 			ucg_SetColor(&ucg, 0, CBLACK);
 			ucg_DrawBox(&ucg, bar_x, bar_y, meter_width, bar_height);
+			ucg_SetMaxClipRange(&ucg);
 			resetAudioLevelMeterUcg();
 		}
 		return;
@@ -1643,9 +1651,12 @@ void drawAudioLevelMeterUcg(void)
 		right_segments == audioLevelMeterLastDrawnRight)
 		return;
 
-	drawAudioLevelSegmentsUcg(bar_x, bar_y, bar_width, bar_height, left_segments);
+	ucg_SetClipRange(&ucg, bar_x, bar_y, meter_width, bar_height);
+	drawAudioLevelSegmentsUcg(bar_x, bar_y, bar_width, bar_height, left_segments,
+							  audioLevelMeterLastDrawnLeft, !audioLevelMeterDrawn);
 	drawAudioLevelSegmentsUcg(bar_x + bar_width + bar_gap, bar_y, bar_width, bar_height,
-							  right_segments);
+							  right_segments, audioLevelMeterLastDrawnRight, !audioLevelMeterDrawn);
+	ucg_SetMaxClipRange(&ucg);
 
 	audioLevelMeterLastDrawnLeft = left_segments;
 	audioLevelMeterLastDrawnRight = right_segments;

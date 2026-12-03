@@ -1526,11 +1526,7 @@ void syshenc(int nenc, char *s)
 	// If no argument is provided, display the current step resolution
 	if (t == NULL)
 	{
-		kprintf("##Step for encoder%d is ", nenc);
-		if (encvalue)
-			kprintf("half#\r\n");
-		else
-			kprintf("normal#\r\n");
+		kprintf("##Step for encoder%d is %s#\r\n", nenc, encvalue ? "half" : "normal");
 		return;
 	}
 
@@ -1647,11 +1643,7 @@ void sysrotat(char *s)
 
 	if (t == NULL)
 	{
-		kprintf("##Lcd rotation is ");
-		if (rotat)
-			kprintf("on#\r\n");
-		else
-			kprintf("off#\r\n");
+		kprintf("##LCD rotation is %s#\r\n", rotat ? "on" : "off");
 		return;
 	}
 	char *t_end = strstr(t, parquoteslash);
@@ -2128,24 +2120,22 @@ void sys_conf()
 	char *label;
 	kprintf("##CONFIG#\r\n");
 	gpio_get_label(&label);
-	kprintf("#LABEL: ");
 	if (label != NULL)
 	{
-		kprintf("%s\r\n", label);
+		kprintf("#LABEL: %s\r\n", label);
 		free(label);
 	}
 	else
-		kprintf("no label\r\n");
+		kprintf("#LABEL: no label\r\n");
 	gpio_get_comment(&label);
 
-	kprintf("#COMMENT: ");
 	if (label != NULL)
 	{
-		kprintf("%s\r\n", label);
+		kprintf("#COMMENT: %s\r\n", label);
 		free(label);
 	}
 	else
-		kprintf("no comment\r\n");
+		kprintf("#COMMENT: no comment\r\n");
 }
 
 void dbgSSL(char *s)
