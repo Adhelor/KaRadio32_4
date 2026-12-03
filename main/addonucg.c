@@ -80,13 +80,146 @@ static uint16_t HHeader = 40;
 static char TTitleStr[15];
 static char TTimeStr[15];
 static audio_stream_info_t lastStreamInfo;
+static char lastStreamCodecText[2];
+static char lastStreamBitrateText[16];
+static char lastStreamSampleRateText[16];
 static bool streamInfoDrawn;
 static bool transition_body_cleared;
 static unsigned lastStreamInfoDrawTime;
+static bool audioLevelMeterDrawn;
+static uint8_t audioLevelMeterLeft;
+static uint8_t audioLevelMeterRight;
+static uint8_t audioLevelMeterLastDrawnLeft;
+static uint8_t audioLevelMeterLastDrawnRight;
 
 static void drawTimeHeaderUcg(const char *date, unsigned timein);
 static void drawBtHeaderUcg(void);
 static void drawRadioMainHeaderUcg(void);
+static bool drawHeaderTextUcg(const char *text, uint16_t area_x, uint16_t area_width, bool clear_area);
+static void resetAudioLevelMeterUcg(void);
+void setColor(int i);
+
+#define SCROLL_BITMAP_MAX_WIDTH 480
+#define SCROLL_BITMAP_MAX_HEIGHT 40
+#define SCROLL_BITMAP_ROW_BYTES ((SCROLL_BITMAP_MAX_WIDTH + 7) / 8)
+#define SCROLL_INITIAL_DELAY_TICKS 50
+
+typedef struct
+{
+	uint16_t width;
+	uint16_t height;
+	int16_t origin_x;
+	int16_t origin_y;
+} scroll_bitmap_context_t;
+
+static uint8_t scroll_bitmap[SCROLL_BITMAP_MAX_HEIGHT][SCROLL_BITMAP_ROW_BYTES];
+static scroll_bitmap_context_t scroll_bitmap_context;
+static uint16_t scroll_pixel_offset[LINES];
+static uint16_t scroll_pause_ticks[LINES];
+static char scroll_text_cache[LINES][BUFLEN];
+static uint8_t legacy_scroll_ticks;
+
+static bool bitmapScrollLineUcg(int i)
+{
+	return i != STATIONNAME && i != VOLUME && i != TIME;
+}
+
+static uint16_t scrollGapWidthUcg(void)
+{
+	return x / 5;
+}
+
+bool smoothScrollUcgSupported(void)
+{
+	return lcd_type == LCD_SPI_ILI9341 ||
+		   lcd_type == LCD_SPI_ST7789V ||
+		   lcd_type == LCD_SPI_ST7789S ||
+		   lcd_type == LCD_SPI_ST7789T ||
+		   lcd_type == LCD_SPI_ST7789V3;
+}
+
+static ucg_int_t scrollBitmapDeviceCb(ucg_t *raster_ucg, ucg_int_t msg, void *data)
+{
+	(void)data;
+	if (msg != UCG_MSG_DRAW_L90FX)
+		return 1;
+
+	ucg_arg_t *arg = &raster_ucg->arg;
+	ucg_int_t dx = 0;
+	ucg_int_t dy = 0;
+	switch (arg->dir & 3)
+	{
+	case 0:
+		dx = 1;
+		break;
+	case 1:
+		dy = 1;
+		break;
+	case 2:
+		dx = -1;
+		break;
+	case 3:
+		dy = -1;
+		break;
+	}
+
+	for (ucg_int_t i = 0; i < arg->len; i++)
+	{
+		ucg_int_t px = arg->pixel.pos.x + dx * i - scroll_bitmap_context.origin_x;
+		ucg_int_t py = arg->pixel.pos.y + dy * i - scroll_bitmap_context.origin_y;
+		if (px >= 0 && px < scroll_bitmap_context.width &&
+			py >= 0 && py < scroll_bitmap_context.height)
+		{
+			scroll_bitmap[py][px >> 3] |= (uint8_t)(0x80 >> (px & 7));
+		}
+	}
+	return 1;
+}
+
+static bool syncScrollTextUcg(int i, const char *text)
+{
+	if (strncmp(scroll_text_cache[i], text, sizeof(scroll_text_cache[i])) == 0)
+		return false;
+
+	snprintf(scroll_text_cache[i], sizeof(scroll_text_cache[i]), "%s", text);
+	scroll_pixel_offset[i] = 0;
+	scroll_pause_ticks[i] = SCROLL_INITIAL_DELAY_TICKS;
+	iline[i] = 0;
+	return true;
+}
+
+static void drawScrollBitmapLineUcg(int i, const char *text, uint16_t line_top, uint16_t baseline)
+{
+	uint16_t line_height = y + 1;
+	if (x > SCROLL_BITMAP_MAX_WIDTH || line_height > SCROLL_BITMAP_MAX_HEIGHT)
+		return;
+
+	memset(scroll_bitmap, 0, sizeof(scroll_bitmap));
+	scroll_bitmap_context.width = x;
+	scroll_bitmap_context.height = line_height;
+	scroll_bitmap_context.origin_x = 0;
+	scroll_bitmap_context.origin_y = line_top;
+
+	ucg_t raster_ucg = ucg;
+	raster_ucg.device_cb = scrollBitmapDeviceCb;
+	ucg_SetFontMode(&raster_ucg, UCG_FONT_MODE_TRANSPARENT);
+	uint16_t text_width = ucg_GetStrWidth(&ucg, (char *)text);
+	uint16_t gap_width = scrollGapWidthUcg();
+	uint16_t cycle_width = text_width + gap_width;
+	ucg_int_t text_x = -(ucg_int_t)scroll_pixel_offset[i];
+	ucg_DrawString(&raster_ucg, text_x, baseline, 0, (char *)text);
+	ucg_DrawString(&raster_ucg, text_x + cycle_width, baseline, 0, (char *)text);
+
+	uint8_t old_background[3] = {
+		ucg.arg.rgb[1].color[0],
+		ucg.arg.rgb[1].color[1],
+		ucg.arg.rgb[1].color[2]};
+	setColor(i);
+	ucg_SetColor(&ucg, 1, CBLACK);
+	for (uint16_t row = 0; row < line_height; row++)
+		ucg_DrawBitmapLine(&ucg, 0, line_top + row, 0, x, scroll_bitmap[row]);
+	ucg_SetColor(&ucg, 1, old_background[0], old_background[1], old_background[2]);
+}
 
 // BT main screen: top bar (device name + stream info) replaces the white name line
 #define BT_HEADER_NAME_LEN 11
@@ -710,6 +843,9 @@ void markDrawResetUcg(int i)
 	mline[i] = 1;
 	iline[i] = 0;
 	tline[i] = 0;
+	scroll_pixel_offset[i] = 0;
+	scroll_pause_ticks[i] = 0;
+	scroll_text_cache[i][0] = 0;
 }
 ////////////////////////////////////////
 // scroll each line
@@ -717,10 +853,42 @@ void scrollUcg()
 {
 	int16_t len;
 	setfont(text);
+	bool bitmap_scroll = smoothScrollUcgSupported();
+	if (bitmap_scroll)
+		legacy_scroll_ticks = (legacy_scroll_ticks + 1) % 13;
+
 	for (int i = 0; i < LINES; i++)
 	{
 		if (lline[i] != NULL)
 		{
+			if (bitmap_scroll && bitmapScrollLineUcg(i))
+			{
+				bool text_changed = syncScrollTextUcg(i, lline[i]);
+				len = ucg_GetStrWidth(&ucg, lline[i]);
+				if (text_changed)
+					mline[i] = 1;
+				if (len > x)
+				{
+					if (scroll_pause_ticks[i] > 0)
+						scroll_pause_ticks[i]--;
+					else
+					{
+						uint16_t gap_width = scrollGapWidthUcg();
+						uint16_t cycle_width = len + gap_width;
+						scroll_pixel_offset[i] = (scroll_pixel_offset[i] + 1) % cycle_width;
+						mline[i] = 1;
+					}
+				}
+				else
+				{
+					scroll_pixel_offset[i] = 0;
+					scroll_pause_ticks[i] = 0;
+				}
+				continue;
+			}
+			if (bitmap_scroll && legacy_scroll_ticks != 0)
+				continue;
+
 			if (tline[i] > 0)
 			{
 				len = (i == 0) ? ucg_GetStrWidth(&ucg, nameNum) + ucg_GetStrWidth(&ucg, lline[i]) : ucg_GetStrWidth(&ucg, lline[i]);
@@ -873,8 +1041,24 @@ void draw(int i)
 		}
 		break;
 	default:
-		ucg_SetColor(&ucg, 0, CBLACK);
 		shift = btBodyShift();
+		if (smoothScrollUcgSupported() && bitmapScrollLineUcg(i) &&
+			lline[i] != NULL && x <= SCROLL_BITMAP_MAX_WIDTH &&
+			y + 1 <= SCROLL_BITMAP_MAX_HEIGHT)
+		{
+			setfont(text);
+			syncScrollTextUcg(i, lline[i]);
+			if (ucg_GetStrWidth(&ucg, lline[i]) > x)
+			{
+				uint16_t baseline = y * i + z + shift;
+				uint16_t line_top = (yy <= 80) ? baseline : baseline - 1;
+				setColor(i);
+				drawScrollBitmapLineUcg(i, lline[i], line_top, baseline);
+				break;
+			}
+		}
+
+		ucg_SetColor(&ucg, 0, CBLACK);
 		if (yy <= 80)
 			ucg_DrawBox(&ucg, 0, y * i + z + shift, x, y + 1);
 		else
@@ -1173,45 +1357,80 @@ static void drawInfo(unsigned timein)
 	}
 }
 
+static bool drawHeaderTextUcg(const char *text, uint16_t area_x, uint16_t area_width, bool clear_area)
+{
+	size_t old_len = strlen(TTitleStr);
+	size_t new_len = strlen(text);
+	bool changed = strcmp(text, TTitleStr) != 0;
+	if (!changed)
+		return false;
+
+	setfont(middle);
+	ucg_SetFontMode(&ucg, UCG_FONT_MODE_TRANSPARENT);
+	uint16_t text_width = ucg_GetStrWidth(&ucg, (char *)text);
+	uint16_t text_x = area_x + ((area_width > text_width) ? (area_width - text_width) / 2 : 0);
+	if (old_len == 0)
+	{
+		if (clear_area)
+		{
+			ucg_SetColor(&ucg, 0, CTBACK);
+			ucg_DrawBox(&ucg, area_x, 0, area_width, HHeader);
+		}
+		ucg_SetColor(&ucg, 0, CTTFONT);
+		ucg_DrawString(&ucg, text_x, (HHeader - ucg_GetFontAscent(&ucg)) >> 1, 0, (char *)text);
+	}
+	else
+	{
+		uint16_t old_width = ucg_GetStrWidth(&ucg, TTitleStr);
+		uint16_t old_x = area_x + ((area_width > old_width) ? (area_width - old_width) / 2 : 0);
+		uint16_t old_char_x = old_x;
+		uint16_t new_char_x = text_x;
+		size_t max_len = old_len > new_len ? old_len : new_len;
+		for (size_t i = 0; i < max_len; i++)
+		{
+			char old_char[2] = {i < old_len ? TTitleStr[i] : 0, 0};
+			char new_char[2] = {i < new_len ? text[i] : 0, 0};
+			uint16_t old_char_width = old_char[0] ? ucg_GetStrWidth(&ucg, old_char) : 0;
+			uint16_t new_char_width = new_char[0] ? ucg_GetStrWidth(&ucg, new_char) : 0;
+			if (old_char[0] != new_char[0] || old_char_x != new_char_x)
+			{
+				int16_t char_y = (HHeader - ucg_GetFontAscent(&ucg)) >> 1;
+				if (old_char[0])
+				{
+					ucg_SetColor(&ucg, 0, CTBACK);
+					ucg_DrawString(&ucg, old_char_x, char_y, 0, old_char);
+				}
+				if (new_char[0])
+				{
+					ucg_SetColor(&ucg, 0, CTTFONT);
+					ucg_DrawString(&ucg, new_char_x, char_y, 0, new_char);
+				}
+			}
+			old_char_x += old_char_width;
+			new_char_x += new_char_width;
+		}
+	}
+
+	snprintf(TTitleStr, sizeof(TTitleStr), "%s", text);
+	return true;
+}
+
 static void drawTimeHeaderUcg(const char *date, unsigned timein)
 {
 	const uint16_t side_area_width = 80;
 	const uint16_t sample_area_width = 68;
 	const uint16_t badge_width = 52;
-	bool date_changed = strcmp(date, TTitleStr) != 0;
-	uint16_t date_width;
-	uint16_t date_x;
+	bool date_changed;
 	bool show_stream_info = x >= side_area_width * 3;
 
-	setfont(middle);
-	date_width = ucg_GetStrWidth(&ucg, (char *)date);
-	date_x = (x > date_width) ? (x - date_width) / 2 : 0;
+	date_changed = drawHeaderTextUcg(date, 0, x, true);
 	if (date_changed)
-	{
-		ucg_SetColor(&ucg, 0, CTBACK);
-		ucg_DrawBox(&ucg, 0, 0, x, HHeader);
-		ucg_SetColor(&ucg, 0, CTTFONT);
-		ucg_DrawString(&ucg, date_x, (HHeader - ucg_GetFontAscent(&ucg)) >> 1, 0, (char *)date);
-		strncpy(TTitleStr, date, sizeof(TTitleStr) - 1);
-		TTitleStr[sizeof(TTitleStr) - 1] = 0;
 		streamInfoDrawn = false;
-	}
 
 	if (!show_stream_info)
 		return;
 	audio_stream_info_t info;
 	audio_player_get_stream_info(&info);
-	bool codec_changed = !streamInfoDrawn || info.codec != lastStreamInfo.codec;
-	bool sample_rate_changed = !streamInfoDrawn || info.sample_rate != lastStreamInfo.sample_rate;
-	bool vbr_changed = !streamInfoDrawn || info.variable_bitrate != lastStreamInfo.variable_bitrate;
-	bool bitrate_changed = !info.variable_bitrate &&
-						   (info.bitrate + 500) / 1000 != (lastStreamInfo.bitrate + 500) / 1000;
-	if (!codec_changed && !sample_rate_changed && !vbr_changed && !bitrate_changed)
-		return;
-	if (!codec_changed && !sample_rate_changed && !vbr_changed && bitrate_changed &&
-		(unsigned)(timein - lastStreamInfoDrawTime) < 2)
-		return;
-
 	uint16_t badge_x = x - badge_width - 4;
 	char codec_glyph[2] = "-";
 	char bitrate_text[16] = "--k";
@@ -1237,43 +1456,200 @@ static void drawTimeHeaderUcg(const char *date, unsigned timein)
 		snprintf(sample_rate_text, sizeof(sample_rate_text), "%u.%uk",
 				 (unsigned)(info.sample_rate / 1000), (unsigned)((info.sample_rate % 1000) / 100));
 
-	ucg_SetFontMode(&ucg, UCG_FONT_MODE_TRANSPARENT);
-	ucg_SetColor(&ucg, 0, CTBACK);
-	ucg_DrawBox(&ucg, 0, 0, sample_area_width, HHeader);
-	ucg_DrawBox(&ucg, badge_x, 0, badge_width + 4, HHeader);
-	if (info.codec != AUDIO_STREAM_CODEC_NONE)
-	{
-		ucg_SetColor(&ucg, 0, CTTFONT);
-		ucg_SetFont(&ucg, ucg_font_stream);
-		uint16_t sample_rate_width = ucg_GetStrWidth(&ucg, sample_rate_text);
-		uint16_t sample_y = (HHeader - ucg_GetFontAscent(&ucg)) / 2;
-		if (sample_rate_width > sample_area_width - 6)
-		{
-			setfont(small);
-			sample_rate_width = ucg_GetStrWidth(&ucg, sample_rate_text);
-			sample_y = (HHeader - ucg_GetFontAscent(&ucg)) / 2;
-		}
-		ucg_DrawString(&ucg, (sample_area_width - sample_rate_width) / 2, sample_y, 0, sample_rate_text);
+	bool stream_visible = info.codec != AUDIO_STREAM_CODEC_NONE;
+	bool previous_stream_visible = streamInfoDrawn && lastStreamInfo.codec != AUDIO_STREAM_CODEC_NONE;
+	bool stream_visibility_changed = !streamInfoDrawn || stream_visible != previous_stream_visible;
+	bool codec_changed = !streamInfoDrawn || strcmp(codec_glyph, lastStreamCodecText) != 0;
+	bool bitrate_changed = !streamInfoDrawn || strcmp(bitrate_text, lastStreamBitrateText) != 0;
+	bool sample_rate_changed = !streamInfoDrawn || strcmp(sample_rate_text, lastStreamSampleRateText) != 0;
+	if (!stream_visibility_changed && !codec_changed && !bitrate_changed && !sample_rate_changed)
+		return;
+	if (!stream_visibility_changed && !codec_changed && !sample_rate_changed && bitrate_changed &&
+		(unsigned)(timein - lastStreamInfoDrawTime) < 2)
+		return;
 
+	ucg_SetFontMode(&ucg, UCG_FONT_MODE_TRANSPARENT);
+	if (stream_visibility_changed || sample_rate_changed)
+	{
+		ucg_SetColor(&ucg, 0, CTBACK);
+		ucg_DrawBox(&ucg, 0, 0, sample_area_width, HHeader);
+		if (stream_visible)
+		{
+			ucg_SetColor(&ucg, 0, CTTFONT);
+			ucg_SetFont(&ucg, ucg_font_stream);
+			uint16_t sample_rate_width = ucg_GetStrWidth(&ucg, sample_rate_text);
+			uint16_t sample_y = (HHeader - ucg_GetFontAscent(&ucg)) / 2;
+			if (sample_rate_width > sample_area_width - 6)
+			{
+				setfont(small);
+				sample_rate_width = ucg_GetStrWidth(&ucg, sample_rate_text);
+				sample_y = (HHeader - ucg_GetFontAscent(&ucg)) / 2;
+			}
+			ucg_DrawString(&ucg, (sample_area_width - sample_rate_width) / 2, sample_y, 0, sample_rate_text);
+		}
+	}
+
+	if (stream_visibility_changed)
+	{
+		ucg_SetColor(&ucg, 0, CTBACK);
+		ucg_DrawBox(&ucg, badge_x, 0, badge_width + 4, HHeader);
+	}
+	if (stream_visible)
+	{
 		ucg_SetFont(&ucg, ucg_font_stream);
 		uint16_t line_height = ucg_GetFontAscent(&ucg) - ucg_GetFontDescent(&ucg);
 		uint16_t codec_width = ucg_GetStrWidth(&ucg, codec_glyph);
-		uint16_t bitrate_width;
-		ucg_SetFont(&ucg, ucg_font_stream);
-		bitrate_width = ucg_GetStrWidth(&ucg, bitrate_text);
+		uint16_t bitrate_width = ucg_GetStrWidth(&ucg, bitrate_text);
 		uint16_t codec_y = (HHeader - 2 * line_height) / 2;
 		uint16_t bitrate_y = codec_y + line_height;
 		uint16_t badge_height = (HHeader < 48) ? HHeader - 4 : 44;
-		ucg_DrawRFrame(&ucg, badge_x + 2, (HHeader - badge_height) / 2, badge_width - 4, badge_height, 4);
-		ucg_SetColor(&ucg, 0, CTTFONT);
-		ucg_SetFont(&ucg, ucg_font_stream);
-		ucg_DrawString(&ucg, badge_x + (badge_width - codec_width) / 2, codec_y, 0, codec_glyph);
-		ucg_SetFont(&ucg, ucg_font_stream);
-		ucg_DrawString(&ucg, badge_x + (badge_width - bitrate_width) / 2, bitrate_y, 0, bitrate_text);
+		if (stream_visibility_changed)
+		{
+			ucg_SetColor(&ucg, 0, CTTFONT);
+			ucg_DrawRFrame(&ucg, badge_x + 2, (HHeader - badge_height) / 2, badge_width - 4, badge_height, 4);
+		}
+
+		if (stream_visibility_changed || codec_changed)
+		{
+			if (!stream_visibility_changed)
+			{
+				ucg_SetColor(&ucg, 0, CTBACK);
+				ucg_DrawString(&ucg, badge_x + (badge_width - ucg_GetStrWidth(&ucg, lastStreamCodecText)) / 2,
+							   codec_y, 0, lastStreamCodecText);
+			}
+			ucg_SetColor(&ucg, 0, CTTFONT);
+			ucg_DrawString(&ucg, badge_x + (badge_width - codec_width) / 2, codec_y, 0, codec_glyph);
+		}
+		if (stream_visibility_changed || bitrate_changed)
+		{
+			if (!stream_visibility_changed)
+			{
+				ucg_SetColor(&ucg, 0, CTBACK);
+				ucg_DrawString(&ucg, badge_x + (badge_width - ucg_GetStrWidth(&ucg, lastStreamBitrateText)) / 2,
+							   bitrate_y, 0, lastStreamBitrateText);
+			}
+			ucg_SetColor(&ucg, 0, CTTFONT);
+			ucg_DrawString(&ucg, badge_x + (badge_width - bitrate_width) / 2, bitrate_y, 0, bitrate_text);
+		}
 	}
 	lastStreamInfo = info;
+	strncpy(lastStreamCodecText, codec_glyph, sizeof(lastStreamCodecText) - 1);
+	lastStreamCodecText[sizeof(lastStreamCodecText) - 1] = 0;
+	strncpy(lastStreamBitrateText, bitrate_text, sizeof(lastStreamBitrateText) - 1);
+	lastStreamBitrateText[sizeof(lastStreamBitrateText) - 1] = 0;
+	strncpy(lastStreamSampleRateText, sample_rate_text, sizeof(lastStreamSampleRateText) - 1);
+	lastStreamSampleRateText[sizeof(lastStreamSampleRateText) - 1] = 0;
 	streamInfoDrawn = true;
 	lastStreamInfoDrawTime = timein;
+}
+
+static void resetAudioLevelMeterUcg(void)
+{
+	audioLevelMeterDrawn = false;
+	audioLevelMeterLeft = 0;
+	audioLevelMeterRight = 0;
+	audioLevelMeterLastDrawnLeft = 0;
+	audioLevelMeterLastDrawnRight = 0;
+}
+
+static uint8_t easeAudioLevel(uint8_t displayed, uint8_t target)
+{
+	if (target >= displayed)
+		return target;
+	return (displayed - target > 8) ? displayed - 8 : target;
+}
+
+static uint8_t audioLevelSegmentCount(uint8_t level)
+{
+	static const uint8_t thresholds[12] = {1, 2, 3, 5, 8, 12, 18, 26, 38, 53, 70, 92};
+	uint8_t segments = 0;
+	while (segments < 12 && level >= thresholds[segments])
+		segments++;
+	return segments;
+}
+
+static void drawAudioLevelSegmentsUcg(uint16_t bar_x, uint16_t bar_y, uint16_t bar_width,
+									  uint16_t bar_height, uint8_t lit_segments)
+{
+	const uint8_t segment_count = 12;
+	const uint8_t segment_gap = 2;
+	uint16_t segment_height = (bar_height - (segment_count - 1) * segment_gap) / segment_count;
+	if (segment_height == 0)
+		return;
+
+	uint16_t used_height = segment_count * segment_height + (segment_count - 1) * segment_gap;
+	uint16_t top_margin = (bar_height - used_height) / 2;
+	for (uint8_t segment = 0; segment < segment_count; segment++)
+	{
+		uint16_t segment_y = bar_y + bar_height - top_margin - segment_height -
+							 segment * (segment_height + segment_gap);
+		if (segment < lit_segments)
+		{
+			uint8_t battery_percent = segment < 7 ? 100 : (segment < 10 ? 50 : 0);
+			ucg_SetColor(&ucg, 0, CBATTERY_COLOR(battery_percent));
+		}
+		else
+		{
+			ucg_SetColor(&ucg, 0, CBLACK);
+		}
+		ucg_DrawBox(&ucg, bar_x, segment_y, bar_width, segment_height);
+	}
+}
+
+void drawAudioLevelMeterUcg(void)
+{
+	if (x < 240)
+		return;
+
+	const uint16_t meter_width = 48;
+	const uint16_t bar_gap = 6;
+	const uint16_t bar_width = (meter_width - bar_gap) / 2;
+	int badge_height = (HHeader < 48) ? HHeader - 4 : 44;
+	int badge_bottom = (HHeader - badge_height) / 2 + badge_height;
+	int seconds_top = yy - 3 * y - 2;
+	int available_height = seconds_top - badge_bottom;
+	if (available_height < 10)
+		return;
+
+	uint16_t bar_height = (available_height * 90) / 100;
+	uint16_t vertical_margin = (available_height - bar_height) / 2;
+	uint16_t bar_y = badge_bottom + vertical_margin;
+	uint16_t bar_x = x - 54;
+	if (bar_height < 12 + 11 * 2)
+		return;
+
+	if (g_device->audio_meter_settings_magic == AUDIO_METER_SETTINGS_MAGIC &&
+		g_device->audio_meter_show == 0)
+	{
+		if (audioLevelMeterDrawn)
+		{
+			ucg_SetColor(&ucg, 0, CBLACK);
+			ucg_DrawBox(&ucg, bar_x, bar_y, meter_width, bar_height);
+			resetAudioLevelMeterUcg();
+		}
+		return;
+	}
+
+	uint8_t target_left;
+	uint8_t target_right;
+	renderer_get_audio_levels(&target_left, &target_right);
+	audioLevelMeterLeft = easeAudioLevel(audioLevelMeterLeft, target_left);
+	audioLevelMeterRight = easeAudioLevel(audioLevelMeterRight, target_right);
+	uint8_t left_segments = audioLevelSegmentCount(audioLevelMeterLeft);
+	uint8_t right_segments = audioLevelSegmentCount(audioLevelMeterRight);
+
+	if (audioLevelMeterDrawn &&
+		left_segments == audioLevelMeterLastDrawnLeft &&
+		right_segments == audioLevelMeterLastDrawnRight)
+		return;
+
+	drawAudioLevelSegmentsUcg(bar_x, bar_y, bar_width, bar_height, left_segments);
+	drawAudioLevelSegmentsUcg(bar_x + bar_width + bar_gap, bar_y, bar_width, bar_height,
+							  right_segments);
+
+	audioLevelMeterLastDrawnLeft = left_segments;
+	audioLevelMeterLastDrawnRight = right_segments;
+	audioLevelMeterDrawn = true;
 }
 
 static void drawBtHeaderUcg(void)
@@ -1287,26 +1663,17 @@ static void drawRadioMainHeaderUcg(void)
 {
 	char time_text[6];
 	snprintf(time_text, sizeof(time_text), "%02d:%02d", dt->tm_hour, dt->tm_min);
-	if (strcmp(time_text, TTitleStr) != 0 || transition_body_cleared)
-	{
-		const uint16_t sample_area_width = 68;
-		const uint16_t badge_width = 52;
-		uint16_t badge_x = x - badge_width - 4;
-		uint16_t time_area_width = badge_x - sample_area_width;
-		setfont(middle);
-		uint16_t time_width = ucg_GetStrWidth(&ucg, time_text);
-		ucg_SetColor(&ucg, 0, CTBACK);
-		ucg_DrawBox(&ucg, sample_area_width, 0, time_area_width, HHeader);
-		ucg_SetColor(&ucg, 0, CTTFONT);
-		ucg_DrawString(&ucg, sample_area_width + (time_area_width - time_width) / 2,
-					   (HHeader - ucg_GetFontAscent(&ucg)) / 2, 0, time_text);
-		strcpy(TTitleStr, time_text);
-	}
+	const uint16_t sample_area_width = 68;
+	const uint16_t badge_width = 52;
+	uint16_t badge_x = x - badge_width - 4;
+	uint16_t time_area_width = badge_x - sample_area_width;
+	drawHeaderTextUcg(time_text, sample_area_width, time_area_width, true);
 	drawTimeHeaderUcg(time_text, (unsigned)(esp_timer_get_time() / 1000000));
 }
 
 void prepareScreenTransitionUcg(const char *title, uint8_t header_kind, unsigned timein)
 {
+	resetAudioLevelMeterUcg();
 	TTitleStr[0] = 0;
 	if (header_kind == UCG_HEADER_BT)
 	{
@@ -1347,6 +1714,7 @@ void drawTimeUcg(uint8_t mTscreen, unsigned timein)
 	switch (mTscreen)
 	{
 	case 1:
+		resetAudioLevelMeterUcg();
 		scharset = charset;
 		charset = Latin;
 		setfont(text);

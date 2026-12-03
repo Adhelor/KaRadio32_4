@@ -51,21 +51,10 @@
     
 */
 
-const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_seq[] = 
-{
-  UCG_CS(0),					/* enable chip */
-  UCG_C11(0x05, 0x00),
-  UCG_C10(0x0a), UCG_VARX(4,0x0f, 0), UCG_VARX(0,0x0f, 0), UCG_A2(0x007, 0x0f),					/* set x position */
-  UCG_VARY(4,0x0f, 0), UCG_VARY(0,0x0f, 0), UCG_A2(0x09, 0x0f),		/* set y position */
-  UCG_C10(0x0c),							/* write to RAM */
-  UCG_DATA(),								/* change to data mode */
-  UCG_END()
-};
-
 
 const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir0_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   UCG_C11(0x05, 0x00),
   UCG_C10(0x0a), 
@@ -78,7 +67,7 @@ const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir0_seq[] =
 
 const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir1_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   UCG_C11(0x05, 0x05),
   UCG_C10(0x0a), 
     //UCG_VARX(4,0x0f, 0), UCG_VARX(0,0x0f, 0), UCG_D2(0x007, 0x0f),					/* set x position */
@@ -91,7 +80,7 @@ const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir1_seq[] =
 
 const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir2_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   UCG_C11(0x05, 0x03),
   UCG_C10(0x0a), 
@@ -105,7 +94,7 @@ const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir2_seq[] =
 
 const ucg_pgm_uint8_t ucg_ld50t6160_set_pos_dir3_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   UCG_C11(0x05, 0x06),
   UCG_C10(0x0a), 
@@ -313,7 +302,7 @@ ucg_int_t ucg_dev_ic_ld50t6160_18(ucg_t *ucg, ucg_int_t msg, void *data)
       if ( ucg_clip_is_pixel_visible(ucg) !=0 )
       {
 	uint8_t c[3];
-	ucg_com_SendCmdSeq(ucg, ucg_ld50t6160_set_pos_seq);	
+	ucg_com_SendCmdSeq(ucg, ucg_ld50t6160_set_pos_dir0_seq);
 	c[0] = ucg->arg.pixel.rgb.color[0]>>2;
 	c[1] = ucg->arg.pixel.rgb.color[1]>>2;
 	c[2] = ucg->arg.pixel.rgb.color[2]>>2;

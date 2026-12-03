@@ -1162,6 +1162,7 @@ void clientReceiveCallback(int sockfd, char *pdata, int len)
 {
 	extern bool ledPolarity;
 	static int metad;
+	static int icy_meta_remaining;
 	static int rest;
 	static uint16_t dloop;
 	static IRAM_ATTR uint32_t chunked;
@@ -1231,12 +1232,8 @@ void clientReceiveCallback(int sockfd, char *pdata, int len)
 	case C_HEADER0:
 	case C_HEADER:
 		clearHeaders();
-		if (header.members.single.metaint <= 0)
-		{
-			ESP_LOGD(TAG, "Invalid metaint: %d", header.members.single.metaint);
-			//			return;
-		}
 		metad = -1;
+		icy_meta_remaining = 0;
 		t1 = strstr(pdata, "302 ");
 		if (t1 == NULL)
 			t1 = strstr(pdata, "301 ");
@@ -1494,6 +1491,24 @@ void clientReceiveCallback(int sockfd, char *pdata, int len)
 		}
 		inpdata = pdata;
 		clen = len;
+		if (icy_meta_remaining > 0)
+		{
+			int skip = (clen < (uint32_t)icy_meta_remaining) ? (int)clen : icy_meta_remaining;
+			inpdata += skip;
+			clen -= skip;
+			icy_meta_remaining -= skip;
+			if (icy_meta_remaining > 0)
+			{
+				len = 0;
+				clen = 0;
+			}
+			else
+			{
+				metad = header.members.single.metaint;
+				pdata = inpdata;
+				len = clen;
+			}
+		}
 if ((header.members.single.metaint != 0) && (clen > metad))
 		{
 			int jj = 0;
@@ -1519,8 +1534,9 @@ if ((header.members.single.metaint != 0) && (clen > metad))
 					int available_meta = clen - metad - 1;
 					if (available_meta < 0) available_meta = 0;
 
-					metad = (l - available_meta); 
-					clen = 0; 
+					icy_meta_remaining = l - available_meta;
+					metad = 0;
+					clen = 0;
 					rest = 0;
 					break; 
 				}
@@ -1545,7 +1561,7 @@ if ((header.members.single.metaint != 0) && (clen > metad))
 				inpdata = inpdata + clen - rest;
 				clen = rest;
 			} // while in buffer
-			if (rest >= 0)
+			if (rest >= 0 && icy_meta_remaining == 0)
 			{
 				metad = header.members.single.metaint - rest; // until next
 				if (rest > 0)
@@ -1558,8 +1574,8 @@ if ((header.members.single.metaint != 0) && (clen > metad))
 						vTaskDelay(pdMS_TO_TICKS(100));
 					}
 				}
-				rest = 0;
 			}
+			rest = 0;
 			// ESP_LOGD(TAG,"metaout len:%d, clen:%d, metad:%d, l:%d, inpdata:%x, rest:%d",len,clen,metad, l,(int)inpdata,rest );
 		}
 		else
@@ -1912,7 +1928,6 @@ void clientTask(void *pvParams)
 						if ((errno == 128) || (cnterror >= 10))
 							break;
 					}
-					vTaskDelay(pdMS_TO_TICKS(20)); // >1 mandatory
 					// if a stop is asked
 					if (xSemaphoreTake(sDisconnect, 0))
 					{

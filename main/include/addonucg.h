@@ -39,7 +39,9 @@ void drawVolumeUcg(uint8_t mTscreen);
 void prepareScreenTransitionUcg(const char *title, uint8_t header_kind, unsigned timein);
 void finishScreenTransitionUcg(void);
 void drawTimeUcg(uint8_t mTscreen,unsigned timein);
+void drawAudioLevelMeterUcg(void);
 void lcd_initUcg(uint8_t* lcd_type);
+bool smoothScrollUcgSupported(void);
 void setVolumeUcg(uint16_t vol);
 void drawLinesUcg();
 

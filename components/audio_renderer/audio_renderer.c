@@ -44,6 +44,33 @@ static renderer_config_t *renderer_instance = NULL;
 static component_status_t renderer_status = UNINITIALIZED;
 static portMUX_TYPE i2s_write_time_mux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t i2s_write_time_us = 0;
+static portMUX_TYPE audio_level_mux = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t audio_level_left;
+static uint8_t audio_level_right;
+
+static void IRAM_ATTR publish_audio_levels(uint8_t left, uint8_t right)
+{
+	portENTER_CRITICAL(&audio_level_mux);
+	audio_level_left = left;
+	audio_level_right = right;
+	portEXIT_CRITICAL(&audio_level_mux);
+}
+
+static void reset_audio_levels(void)
+{
+	portENTER_CRITICAL(&audio_level_mux);
+	audio_level_left = 0;
+	audio_level_right = 0;
+	portEXIT_CRITICAL(&audio_level_mux);
+}
+
+void renderer_get_audio_levels(uint8_t *left, uint8_t *right)
+{
+	portENTER_CRITICAL(&audio_level_mux);
+	*left = audio_level_left;
+	*right = audio_level_right;
+	portEXIT_CRITICAL(&audio_level_mux);
+}
 
 static const uint32_t VUCP_PREAMBLE_B = 0xCCE80000; // 11001100 11101000
 static const uint32_t VUCP_PREAMBLE_M = 0xCCE20000; // 11001100 11100010
@@ -144,30 +171,27 @@ uint32_t renderer_take_i2s_write_time_us()
 static void IRAM_ATTR write_i2s(const void *buffer, size_t bytes_cnt)
 {
 	int64_t start_us = esp_timer_get_time();
-	uint8_t *buf = (uint8_t *)buffer;
+	const uint8_t *buf = (const uint8_t *)buffer;
 	size_t bytes_left = bytes_cnt;
 	size_t bytes_written = 0;
+
 	while ((bytes_left > 0) && (renderer_status != STOPPED))
 	{
-		esp_err_t err = i2s_write(renderer_instance->i2s_num, buf, bytes_cnt, &bytes_written, 100 / portTICK_PERIOD_MS);
+		esp_err_t err = i2s_write(renderer_instance->i2s_num, buf, bytes_left, &bytes_written, 100 / portTICK_PERIOD_MS);
 		if (err != ESP_OK)
 		{
 			ESP_LOGE(TAG, "i2s_write error: %d", err);
 		}
-		if (bytes_written != bytes_cnt)
+		if (bytes_written != bytes_left)
 		{
 			ESP_LOGW(TAG, "written: %d, len: %d", bytes_written, bytes_left);
-			bytes_left -= bytes_written;
-			buf += bytes_written;
 		}
-		else
-		{
-			renderer_record_i2s_write_time(start_us);
-			return;
-		}
+		bytes_left -= bytes_written;
+		buf += bytes_written;
 	}
 	renderer_record_i2s_write_time(start_us);
 }
+
 /**
  * I2S is MSB first (big-endian) two's complement (signed) integer format.
  * The I2S module receives and transmits left-channel data first.
@@ -176,9 +200,8 @@ static void IRAM_ATTR write_i2s(const void *buffer, size_t bytes_cnt)
  */
 static void IRAM_ATTR render_i2s_samples(char *buf, uint32_t buf_len, pcm_format_t *buf_desc)
 {
-	uint8_t *outBuf8 = NULL;
-	uint32_t *outBuf32 = NULL;
-	uint32_t outBufBytes = 0;
+	// Static 2 KB buffer in internal DRAM (512 * 4 bytes = 256 stereo 32-bit frames)
+	static DRAM_ATTR uint32_t s_out_buf[512];
 
 	// Handle changed sample rate
 	if (renderer_instance->sample_rate != buf_desc->sample_rate)
@@ -225,39 +248,44 @@ static void IRAM_ATTR render_i2s_samples(char *buf, uint32_t buf_len, pcm_format
 		return;
 	}
 
-	// PATH A: 32-bit Bit-Perfect track with volume processing
+	uint32_t mult = renderer_instance->volume;
+
+	// PATH A: 32-bit Bit-Perfect track with volume processing in 2 KB chunks
 	if (is_input_32bit)
 	{
-		outBufBytes = buf_len;
-		outBuf32 = malloc(outBufBytes);
-		if (outBuf32 == NULL)
-		{
-			renderer_stop();
-			audio_player_stop();
-			return;
-		}
-
 		int32_t *ptr_32 = (int32_t *)buf;
-		uint32_t mult = renderer_instance->volume;
 		uint32_t total_elements = num_samples * buf_desc->num_channels;
+		uint32_t left_peak = 0;
+		uint32_t right_peak = 0;
+		uint32_t done = 0;
 
-		for (uint32_t i = 0; i < total_elements; i++)
+		while (done < total_elements && renderer_status != STOPPED)
 		{
-			if (renderer_status == STOPPED)
-				break;
-
-			int32_t sample = ptr_32[i];
-
-			if (mult != 0x10000)
+			uint32_t n = (total_elements - done < 512) ? (total_elements - done) : 512;
+			for (uint32_t i = 0; i < n; i++)
 			{
-				sample = (int32_t)(((int64_t)sample * mult) >> 16);
+				int32_t sample = ptr_32[done + i];
+				if (mult != 0x10000)
+				{
+					sample = (int32_t)(((int64_t)sample * mult) >> 16);
+				}
+				uint32_t magnitude = sample < 0 ? (uint32_t)(-(int64_t)sample) : (uint32_t)sample;
+				if (buf_desc->num_channels == 1 || ((done + i) % buf_desc->num_channels) == 0)
+				{
+					if (magnitude > left_peak)
+						left_peak = magnitude;
+				}
+				else if (magnitude > right_peak)
+					right_peak = magnitude;
+				s_out_buf[i] = (uint32_t)sample;
 			}
-
-			outBuf32[i] = (uint32_t)sample;
+			write_i2s((uint8_t *)s_out_buf, n * sizeof(uint32_t));
+			done += n;
 		}
-
-		write_i2s((uint8_t *)outBuf32, outBufBytes);
-		free(outBuf32);
+		if (buf_desc->num_channels == 1)
+			right_peak = left_peak;
+		publish_audio_levels((uint8_t)(((left_peak >> 23) * 100) >> 8),
+							 (uint8_t)(((right_peak >> 23) * 100) >> 8));
 		return;
 	}
 
@@ -277,19 +305,9 @@ static void IRAM_ATTR render_i2s_samples(char *buf, uint32_t buf_len, pcm_format
 		stride = buf_bytes_per_sample;
 	}
 
-	// Convert in small chunks: a 2 KB buffer stays in internal RAM (the full frame, 16 KB, would land in slow PSRAM)
 	const uint32_t CHUNK = 256;
-	uint32_t chunk_bytes = is_output_32bit ? (CHUNK * 2 * sizeof(uint32_t)) : (CHUNK * sizeof(uint32_t));
-	outBuf8 = malloc(chunk_bytes);
-	if (outBuf8 == NULL)
-	{
-		renderer_stop();
-		audio_player_stop();
-		return;
-	}
-	outBuf32 = (uint32_t *)outBuf8;
-
-	uint32_t mult = renderer_instance->volume;
+	uint32_t left_peak = 0;
+	uint32_t right_peak = 0;
 	uint32_t done = 0;
 	while (done < num_samples && renderer_status != STOPPED)
 	{
@@ -304,30 +322,37 @@ static void IRAM_ATTR render_i2s_samples(char *buf, uint32_t buf_len, pcm_format
 				left = (int16_t)(((int32_t)left * mult) >> 16);
 				right = (int16_t)(((int32_t)right * mult) >> 16);
 			}
+			uint32_t left_magnitude = left < 0 ? (uint32_t)(-(int32_t)left) : (uint32_t)left;
+			uint32_t right_magnitude = right < 0 ? (uint32_t)(-(int32_t)right) : (uint32_t)right;
+			if (left_magnitude > left_peak)
+				left_peak = left_magnitude;
+			if (right_magnitude > right_peak)
+				right_peak = right_magnitude;
 
 			if (renderer_instance->output_mode == DAC_BUILT_IN)
 			{
-				outBuf32[i] = ((uint16_t)(left + 0x8000) << 16) | (uint16_t)(right + 0x8000);
+				s_out_buf[i] = ((uint16_t)(left + 0x8000) << 16) | (uint16_t)(right + 0x8000);
 			}
 			else
 			{
 				if (is_output_32bit)
 				{
-					outBuf32[2 * i] = ((int32_t)left) << 16;
-					outBuf32[2 * i + 1] = ((int32_t)right) << 16;
+					s_out_buf[2 * i] = ((int32_t)left) << 16;
+					s_out_buf[2 * i + 1] = ((int32_t)right) << 16;
 				}
 				else
 				{
-					outBuf32[i] = ((uint16_t)left) | (((uint16_t)right) << 16);
+					s_out_buf[i] = ((uint16_t)left) | (((uint16_t)right) << 16);
 				}
 			}
 			ptr_l += stride;
 			ptr_r += stride;
 		}
-		write_i2s(outBuf8, is_output_32bit ? (n * 2 * sizeof(uint32_t)) : (n * sizeof(uint32_t)));
+		write_i2s((uint8_t *)s_out_buf, is_output_32bit ? (n * 2 * sizeof(uint32_t)) : (n * sizeof(uint32_t)));
 		done += n;
 	}
-	free(outBuf8);
+	publish_audio_levels((uint8_t)((left_peak * 100) >> 15),
+						 (uint8_t)((right_peak * 100) >> 15));
 }
 // for s/pdif
 static bool set_sample_rate(int hz)
@@ -395,13 +420,19 @@ static void encode_spdif(uint32_t *spdif_buffer, int16_t *buffer, size_t num_sam
 
 	uint32_t *spdif_ptr = spdif_buffer;
 	uint16_t hi, lo, aux;
+	uint32_t left_peak = 0;
+	uint32_t right_peak = 0;
 
 	for (int i = 0; i < num_samples; i++)
 	{
 		if (renderer_status == STOPPED)
 			break;
 
-		uint16_t sample_left = *ptr_l;
+		int16_t sample_left_signed = *ptr_l;
+		uint32_t left_magnitude = sample_left_signed < 0 ? (uint32_t)(-(int32_t)sample_left_signed) : (uint32_t)sample_left_signed;
+		if (left_magnitude > left_peak)
+			left_peak = left_magnitude;
+		uint16_t sample_left = (uint16_t)sample_left_signed;
 
 		// BMC encode and flip left channel bits
 		hi = SPDIF_BMCLOOKUP[(uint8_t)(sample_left >> 8)];
@@ -422,7 +453,11 @@ static void encode_spdif(uint32_t *spdif_buffer, int16_t *buffer, size_t num_sam
 			spdif_ptr[1] = VUCP_PREAMBLE_M | aux;
 		}
 
-		uint16_t sample_right = *ptr_r;
+		int16_t sample_right_signed = *ptr_r;
+		uint32_t right_magnitude = sample_right_signed < 0 ? (uint32_t)(-(int32_t)sample_right_signed) : (uint32_t)sample_right_signed;
+		if (right_magnitude > right_peak)
+			right_peak = right_magnitude;
+		uint16_t sample_right = (uint16_t)sample_right_signed;
 		// BMC encode right channel, similar as above
 		hi = SPDIF_BMCLOOKUP[(uint8_t)(sample_right >> 8)];
 		lo = SPDIF_BMCLOOKUP[(uint8_t)sample_right];
@@ -438,6 +473,8 @@ static void encode_spdif(uint32_t *spdif_buffer, int16_t *buffer, size_t num_sam
 		if (++(renderer_instance->frame_num) > 191)
 			renderer_instance->frame_num = 0;
 	}
+	publish_audio_levels((uint8_t)((left_peak * 100) >> 15),
+						 (uint8_t)((right_peak * 100) >> 15));
 }
 
 /* Ported from ESP8266Audio for Ka-Radio32
@@ -530,6 +567,7 @@ void IRAM_ATTR render_samples(char *buf, uint32_t buf_len, pcm_format_t *buf_des
 
 void renderer_zero_dma_buffer()
 {
+	reset_audio_levels();
 	if (renderer_instance != NULL && i2s_driver_installed)
 	{
 		i2s_zero_dma_buffer(renderer_instance->i2s_num);
@@ -561,6 +599,7 @@ void renderer_start()
 	}
 
 	renderer_instance->frame_num = 0;
+	reset_audio_levels();
 	ESP_LOGD(TAG, "Start");
 	renderer_status = RUNNING;
 }
@@ -570,6 +609,7 @@ void renderer_stop()
 	if (renderer_status == STOPPED || renderer_instance == NULL)
 		return;
 	renderer_status = STOPPED;
+	reset_audio_levels();
 	ESP_LOGD(TAG, "Stop");
 
 	renderer_instance->frame_num = 0;

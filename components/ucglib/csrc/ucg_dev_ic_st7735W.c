@@ -32,21 +32,10 @@
 #include "ucg.h"
 
 
-const ucg_pgm_uint8_t ucg_st7735_set_pos_seqw[] = // init rotate
-{
-  UCG_CS(0),					/* enable chip */
-  UCG_C11( 0x036, 0x000),
-  UCG_C10(0x02a),	UCG_VARX(0,0x00, 0), UCG_VARX(0,0x0ff, 0), UCG_A2(0x000, 0x07f+2),		/* set x position */
-  UCG_C10(0x02b),	UCG_VARY(0,0x00, 0), UCG_VARY(0,0x0ff, 0), UCG_A2(0x000, 0x09f+1),		/* set y position */
-  UCG_C10(0x02c),							/* write to RAM */
-  UCG_DATA(),								/* change to data mode */
-  UCG_END()
-};
-
 
 const ucg_pgm_uint8_t ucg_st7735_set_pos_dir0_seqw[] = // unrotate
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* 0x000 horizontal increment (dir = 0) */
   /* 0x000 vertical increment (dir = 1) */
@@ -63,7 +52,7 @@ const ucg_pgm_uint8_t ucg_st7735_set_pos_dir0_seqw[] = // unrotate
 
 const ucg_pgm_uint8_t ucg_st7735_set_pos_dir1_seqw[] = // rotate90
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   /* 0x000 horizontal increment (dir = 0) */
   /* 0x000 vertical increment (dir = 1) */
   /* 0x040 horizontal deccrement (dir = 2) */
@@ -79,7 +68,7 @@ const ucg_pgm_uint8_t ucg_st7735_set_pos_dir1_seqw[] = // rotate90
 
 const ucg_pgm_uint8_t ucg_st7735_set_pos_dir2_seqw[] = //rotate180
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* 0x000 horizontal increment (dir = 0) */
   /* 0x000 vertical increment (dir = 1) */
@@ -98,14 +87,14 @@ const ucg_pgm_uint8_t ucg_st7735_set_pos_dir2_seqw[] = //rotate180
 
 const ucg_pgm_uint8_t ucg_st7735_set_pos_dir3_seqw[] = //rotate270
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* 0x000 horizontal increment (dir = 0) */
   /* 0x000 vertical increment (dir = 1) */
   /* 0x0c0 horizontal deccrement (dir = 2) */
   /* 0x0c0 vertical deccrement (dir = 3) */
   UCG_C11( 0x036, 0x080),
-  UCG_C11( 0x036, 0x080),		/* it seems that this command needs to be sent twice */
+  // UCG_C11( 0x036, 0x080),		/* it seems that this command needs to be sent twice */
   UCG_C10(0x02a),	UCG_VARX(0,0x00, 0), UCG_VARX(0,0x0ff, 0), UCG_VARX(0,0x00, 0), UCG_VARX(0,0x0ff, 0),					/* set x position */
   UCG_C10(0x02b),	UCG_VARY(0,0x00, 0), UCG_VARY(0,0x0ff, 0), UCG_A2(0x000, 0x09f+1),		/* set y position */
 
@@ -169,7 +158,7 @@ ucg_int_t ucg_handle_st7735_l90tcw(ucg_t *ucg)
     unsigned char pixmap;
     uint8_t bitcnt;
     ucg_com_SetCSLineStatus(ucg, 0);		/* enable chip */
-    ucg_com_SendCmdSeq(ucg, ucg_st7735_set_pos_seqw);	
+    ucg_com_SendCmdSeq(ucg, ucg_st7735_set_pos_dir0_seqw);
 
     buf[0] = 0x001;	// change to 0 (cmd mode)
     buf[1] = 0x02a;	// set x
@@ -328,7 +317,7 @@ ucg_int_t ucg_dev_ic_st7735W_18(ucg_t *ucg, ucg_int_t msg, void *data){
 		case UCG_MSG_DRAW_PIXEL:
 			if ( ucg_clip_is_pixel_visible(ucg) !=0 ){
 			uint8_t c[3];
-			ucg_com_SendCmdSeq(ucg, ucg_st7735_set_pos_seqw);	
+			ucg_com_SendCmdSeq(ucg, ucg_st7735_set_pos_dir0_seqw);
 			c[0] = ucg->arg.pixel.rgb.color[0];
 			c[1] = ucg->arg.pixel.rgb.color[1];
 			c[2] = ucg->arg.pixel.rgb.color[2];

@@ -175,6 +175,7 @@ sys.ledbr and sys.ledpbr(\"x\"): display or set the brightness of the system led
           from 1 to 100 \r\n\
 sys.ddmm and sys.ddmm(\"x\"):  Display and Change  the date format.\r\n\
          0:MMDD, 1:DDMM\r\n\
+sys.show(\"0|1\"): hide or show the stereo audio level meter on the time screen.\r\n\
 sys.host and sys.host(\"your hostname\"): display and change the hostname for mDNS\r\n\
 sys.rotat and sys.rotat(\"x\"): Change and display the lcd rotation option \r\n\
           (reset needed). 0:no rotation, 1: rotation\r\n\
@@ -1679,11 +1680,10 @@ void syslcdstop(char *s)
 	char *t = strstr(s, parslashquote);
 	if (t == NULL)
 	{
-		kprintf("##LCD stop is ");
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-		kprintf("%lu#\r\n", lcd_stop);
+		kprintf("##LCD stop is %lu#\r\n", lcd_stop);
 #else
-		kprintf("%d#\r\n", lcd_stop);
+		kprintf("##LCD stop is %d#\r\n", lcd_stop);
 #endif
 		return;
 	}
@@ -1730,6 +1730,35 @@ void syslcdblv(char *s)
 	setBlv(lcd_blv); // in addon
 	syslcdblv((char *)"");
 	wakeLcd();
+}
+
+void sysShow(char *s)
+{
+	char *t = strstr(s, parslashquote);
+	bool current_show = g_device->audio_meter_settings_magic != AUDIO_METER_SETTINGS_MAGIC ||
+						g_device->audio_meter_show != 0;
+	if (t == NULL)
+	{
+		kprintf("##SYS.SHOW#: %d\r\n", current_show ? 1 : 0);
+		return;
+	}
+
+	char *t_end = strstr(t, parquoteslash);
+	if (t_end == NULL || t_end != t + 3 || (t[2] != '0' && t[2] != '1'))
+	{
+		kprintf(stritCMDERROR);
+		return;
+	}
+
+	bool show = t[2] == '1';
+	if (show != current_show)
+	{
+		g_device->audio_meter_settings_magic = AUDIO_METER_SETTINGS_MAGIC;
+		g_device->audio_meter_show = show ? 1 : 0;
+		saveDeviceSettings(g_device);
+		wakeLcd();
+	}
+	kprintf("##SYS.SHOW#: %d\r\n", show ? 1 : 0);
 }
 
 void initLcdTimeouts()
@@ -2410,6 +2439,8 @@ void checkCommand(int size, char *s)
 			syslcdrst(tmp);
 		else if (startsWith("ddmm", tmp + 4))
 			sysddmm(tmp);
+		else if (startsWith("show", tmp + 4))
+			sysShow(tmp);
 		else if (startsWith("host", tmp + 4))
 			hostname(tmp);
 		else if (startsWith("rotat", tmp + 4))

@@ -326,7 +326,6 @@ static void ota_release(void)
 	vSemaphoreDelete(ota_done);
 	ota_queue = NULL;
 	ota_done = NULL;
-	setOtaProgress(-1);
 	portENTER_CRITICAL(&ota_lock);
 	ota_active = false;
 	portEXIT_CRITICAL(&ota_lock);
@@ -436,7 +435,10 @@ static esp_err_t ota_complete(bool abort)
 	xSemaphoreTake(ota_done, portMAX_DELAY);
 	esp_err_t result = ota_result;
 	if (result != ESP_OK)
+	{
 		wsUpgrade("OTA update failed", 0, 0);
+		setOtaProgress(-1);
+	}
 	ota_release();
 	return result;
 }

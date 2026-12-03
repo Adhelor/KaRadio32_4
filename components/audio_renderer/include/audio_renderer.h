@@ -54,6 +54,7 @@ void renderer_destroy();
 
 void renderer_zero_dma_buffer();
 renderer_config_t *renderer_get();
+void renderer_get_audio_levels(uint8_t *left, uint8_t *right);
 uint32_t renderer_take_i2s_write_time_us();
 
 bool init_i2s();

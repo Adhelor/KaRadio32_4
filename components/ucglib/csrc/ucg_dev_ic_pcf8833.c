@@ -42,21 +42,10 @@
 #define WIDTH 132
 #define HEIGHT 132
 
-const ucg_pgm_uint8_t ucg_pcf8833_set_pos_seq[] = 
-{
-  UCG_CS(0),					/* enable chip */
-  UCG_C11( 0x036, 0x000),
-  UCG_C10(0x02a),	UCG_VARX(0,0x0ff, 0), UCG_A1(WIDTH-1),					/* set x position */
-  UCG_C10(0x02b),	UCG_VARY(0,0x0ff, 0), UCG_A1(HEIGHT-1),		/* set y position */
-  UCG_C10(0x02c),							/* write to RAM */
-  UCG_DATA(),								/* change to data mode */
-  UCG_END()
-};
-
 
 const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir0_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
 
   /*
     bit 7: 	my
@@ -76,7 +65,7 @@ const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir0_seq[] =
 
 const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir1_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   /*
     bit 7: 	my
     bit 6: 	mx
@@ -96,7 +85,7 @@ const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir1_seq[] =
 
 const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir2_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /*
     bit 7: 	my
@@ -117,7 +106,7 @@ const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir2_seq[] =
 
 const ucg_pgm_uint8_t ucg_pcf8833_set_pos_dir3_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /*
     bit 7: 	my
@@ -199,7 +188,7 @@ ucg_int_t ucg_handle_pcf8833_l90tc(ucg_t *ucg)
     unsigned char pixmap;
     uint8_t bitcnt;
     ucg_com_SetCSLineStatus(ucg, 0);		/* enable chip */
-    ucg_com_SendCmdSeq(ucg, ucg_pcf8833_set_pos_seq);	
+    ucg_com_SendCmdSeq(ucg, ucg_pcf8833_set_pos_dir0_seq);
 
     buf[0] = 0x001;	// change to 0 (cmd mode)
     buf[1] = 0x02a;	// set x
@@ -364,7 +353,7 @@ ucg_int_t ucg_dev_ic_pcf8833_16(ucg_t *ucg, ucg_int_t msg, void *data)
       if ( ucg_clip_is_pixel_visible(ucg) !=0 )
       {
 	uint8_t c[3];
-	ucg_com_SendCmdSeq(ucg, ucg_pcf8833_set_pos_seq);	
+	ucg_com_SendCmdSeq(ucg, ucg_pcf8833_set_pos_dir0_seq);
 	c[0] = ucg_pcf8833_get_color_high_byte(ucg);
 	c[1] = ucg_pcf8833_get_color_low_byte(ucg);
 	ucg_com_SendRepeat2Bytes(ucg, 1, c);

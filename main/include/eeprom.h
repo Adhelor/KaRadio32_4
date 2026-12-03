@@ -49,6 +49,7 @@
 #define BTPASSLEN	16
 
 #define DISPLAY_PALETTE_MAGIC 0x50414C31
+#define AUDIO_METER_SETTINGS_MAGIC 0xA7
 typedef enum {
 	DISPLAY_COLOR_HEADER_BACKGROUND,
 	DISPLAY_COLOR_HEADER_TEXT,
@@ -97,8 +98,9 @@ struct device_settings {
 	uint8_t autostart; // 0: stopped, 1: playing
 	uint8_t i2sspeed; // 0 = 48kHz, 1 = 96kHz, 2 = 128kHz
 	uint32_t uartspeed; // serial baud
-	uint8_t options;  // bit0:0 theme ligth blue, 1 Dark brown, bit1: 0 patch load  1 no patch, bit2: O blink led  1 led on On play, bit3:led polarity 0 normal 1 reverse, bit 4: log syst on telnet, 
+	uint8_t options;  // bit0:0 theme ligth blue, 1 Dark brown, bit1: 0 patch load  1 no patch, bit2: O blink led  1 led on On play, bit3:led polarity 0 normal 1 reverse, bit 4: log syst on telnet,
 	// bit 5&6: log wolfssl  OFF(0)  ERROR&INFO(1) ENTER&LEAVE(2)  OTHER_LOG(3)
+	// bit7: BT speaker mode (see IS_RADIO)
 	char ua[USERAGLEN]; // user agent
 	int8_t tzoffsetm; //timezone offset (minutes)
 	int8_t tzoffseth; //timezone offset	(hour)
@@ -111,7 +113,7 @@ struct device_settings {
 	uint32_t filler;	// timeout in seconds to switch off the lcd. 0 = no timeout
 	uint8_t options32;	// bit0:0 = MMDD, 1 = DDMM  in the time display, bit1: 0= lcd without rotation  1 = lcd rotated 180
 						// bit 2: Half step of encoder0, bit3: Half step of encoder1, bit4: wifi auto reconnect
-						// bit5: TOGGLE time or main sreen, bit6: RadioMode(BT Speaker)
+						// bit5: TOGGLE time or main screen, bits6&7: encoder pull configuration
 	char hostname[HOSTLEN];
 	char ota_server_ip[20];
 	uint32_t tp_calx;
@@ -121,6 +123,8 @@ struct device_settings {
 	uint32_t display_palette_magic;
 	uint32_t display_palette[DISPLAY_COLOR_COUNT];
 	uint8_t fav; // favorite station
+	uint8_t audio_meter_settings_magic; // valid only when equal to AUDIO_METER_SETTINGS_MAGIC
+	uint8_t audio_meter_show; // 1 = show, 0 = hide; defaults to show when settings magic is invalid
 };// Device_Settings;
 
 struct shoutcast_info {

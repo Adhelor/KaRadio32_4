@@ -6,12 +6,14 @@
  */
 
 #include <stdlib.h>
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "audio_player.h"
 #include "spiram_fifo.h"
 #include "freertos/task.h"
 #include "esp_system.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #if CONFIG_ESP32_SPIRAM_SUPPORT & CONFIG_SPIRAM || CONFIG_ESP32S3_SPIRAM_SUPPORT && CONFIG_SPIRAM
 #include "fdk_aac_decoder.h" // No AAC without SPIRAM
 #include "FDK_audio.h"
@@ -22,6 +24,7 @@
 #include "vs1053.h"
 #endif
 #include "app_main.h"
+#include "interface.h"
 #if CONFIG_BT_SPEAKER_MODE
 #include "bt_app_av.h"
 extern uint8_t bta_av_co_get_current_codec_id(void);
@@ -39,6 +42,15 @@ static uint32_t bitrate_window_max;
 static uint8_t bitrate_window_samples;
 extern bool _isRadio;
 extern bool _reboot;
+
+static inline bool audio_player_debug_enabled(void)
+{
+#if CONFIG_LOG_MAXIMUM_LEVEL >= ESP_LOG_DEBUG
+	return getLogLevel() >= ESP_LOG_DEBUG;
+#else
+	return false;
+#endif
+}
 
 void audio_player_set_stream_info(audio_stream_codec_t codec, uint32_t sample_rate, uint32_t bitrate)
 {
@@ -347,6 +359,10 @@ static int t;
 /* Writes bytes into the FIFO queue, starts decoder task if necessary. */
 int audio_stream_consumer(const char *recv_buf, ssize_t bytes_read)
 {
+	static int64_t rx_stats_start_us;
+	static uint32_t rx_bytes_window;
+	static bool rx_stats_was_enabled;
+
 	if (player_instance == NULL || player_instance->media_stream == NULL)
 	{
 		ESP_LOGE(TAG, "Audio data received without an initialized player");
@@ -362,7 +378,38 @@ int audio_stream_consumer(const char *recv_buf, ssize_t bytes_read)
 		return -2;
 	}
 	if (bytes_read > 0)
+	{
 		spiRamFifoWrite(recv_buf, bytes_read);
+	}
+
+	bool stats_enabled = audio_player_debug_enabled();
+	if (stats_enabled && !rx_stats_was_enabled)
+	{
+		rx_bytes_window = 0;
+		rx_stats_start_us = esp_timer_get_time();
+	}
+	rx_stats_was_enabled = stats_enabled;
+
+	if (stats_enabled)
+	{
+		if (bytes_read > 0)
+			rx_bytes_window += (uint32_t)bytes_read;
+
+		int64_t now_us = esp_timer_get_time();
+		if (rx_stats_start_us == 0)
+			rx_stats_start_us = now_us;
+		else if (now_us - rx_stats_start_us >= 5000000)
+		{
+			int bytes_in_buf = spiRamFifoFill();
+			int64_t elapsed_us = now_us - rx_stats_start_us;
+			uint32_t rx_bytes_per_second = (uint32_t)(((uint64_t)rx_bytes_window * 1000000ULL) / elapsed_us);
+			ESP_LOGD(TAG, "stream rx: %u B/s, %u bytes/%u ms, FIFO %d/%u",
+					 rx_bytes_per_second, rx_bytes_window, (uint32_t)(elapsed_us / 1000),
+					 bytes_in_buf, spiRamFifoLen());
+			rx_bytes_window = 0;
+			rx_stats_start_us = now_us;
+		}
+	}
 
 	if (player_instance->decoder_status != RUNNING)
 	{

@@ -13,6 +13,7 @@
 #include "driver/i2c.h"
 #include "ucg_esp32_hal.h"
 #include "xpt2046.h"
+#include "interface.h"
 
 #ifdef KaRadio32
 #include "gpio.h"
@@ -73,6 +74,15 @@ static uint32_t spi_flush_reason[UCG_FLUSH_COUNT];
 
 #define UCG_SPI_STATS_INTERVAL_US 10000000
 
+static inline bool ucg_debug_enabled(void)
+{
+#if CONFIG_LOG_MAXIMUM_LEVEL >= ESP_LOG_DEBUG
+	return getLogLevel() >= ESP_LOG_DEBUG;
+#else
+	return false;
+#endif
+}
+
 static esp_err_t ucg_spi_transmit(spi_transaction_t *transaction, ucg_spi_tx_source_t source)
 {
 	uint32_t bytes = (uint32_t)((transaction->length + 7) / 8);
@@ -83,85 +93,90 @@ static esp_err_t ucg_spi_transmit(spi_transaction_t *transaction, ucg_spi_tx_sou
 		transaction->flags |= SPI_TRANS_USE_TXDATA;
 		memcpy(transaction->tx_data, src, bytes);
 	}
-	int64_t start_us = esp_timer_get_time();
+	bool debug_enabled = ucg_debug_enabled();
+	int64_t start_us = debug_enabled ? esp_timer_get_time() : 0;
 	// esp_err_t result = spi_device_transmit(handle, transaction);
 	esp_err_t result = spi_device_polling_transmit(handle, transaction);
-	int64_t end_us = esp_timer_get_time();
-	uint32_t elapsed_us = (uint32_t)(end_us - start_us);
 
-	if (spi_stats_start_us == 0)
-		spi_stats_start_us = start_us;
-	spi_stats_transactions++;
-	spi_stats_bytes += bytes;
-	spi_stats_source[source]++;
-	/* Update SPI statistics for this transaction
-	The UCG_SPI_TX_SEQUENCE is used in bitmap path and not used
-	in KaRadio project, so UCG_SPI_TX_BUFFERED have more usage */
-	if (source == UCG_SPI_TX_BUFFERED)
+	if (debug_enabled)
 	{
-		spi_stats_sequence_bytes += bytes;
-		if (bytes == 1)
-			spi_stats_sequence_len[0]++;
-		else if (bytes == 2)
-			spi_stats_sequence_len[1]++;
-		else if (bytes <= 8)
-			spi_stats_sequence_len[2]++;
-		else
-			spi_stats_sequence_len[3]++;
-	}
-	if (elapsed_us > spi_stats_max_us)
-		spi_stats_max_us = elapsed_us;
+		int64_t end_us = esp_timer_get_time();
+		uint32_t elapsed_us = (uint32_t)(end_us - start_us);
 
-	if (end_us - spi_stats_start_us >= UCG_SPI_STATS_INTERVAL_US)
-	{
-		ESP_LOGD(TAG, "SPI 10s: tx=%u bytes=%u avg_us=%u max_us=%u seq=%u/%uB buff_len1/2/3-8/9+=%u/%u/%u/%u buf=%u rep=%u str=%u",
-				 spi_stats_transactions, spi_stats_bytes,
-				 spi_stats_transactions ? (uint32_t)((end_us - spi_stats_start_us) / spi_stats_transactions) : 0,
-				 spi_stats_max_us,
-				 spi_stats_source[UCG_SPI_TX_SEQUENCE],
-				 spi_stats_sequence_bytes,
-				 spi_stats_sequence_len[0], spi_stats_sequence_len[1],
-				 spi_stats_sequence_len[2], spi_stats_sequence_len[3],
-				 spi_stats_source[UCG_SPI_TX_BUFFERED], spi_stats_source[UCG_SPI_TX_REPEAT],
-				 spi_stats_source[UCG_SPI_TX_STRING]);
-		spi_stats_start_us = end_us;
-		spi_stats_transactions = 0;
-		spi_stats_bytes = 0;
-		spi_stats_max_us = 0;
-		spi_stats_sequence_bytes = 0;
-		memset(spi_stats_source, 0, sizeof(spi_stats_source));
-		memset(spi_stats_sequence_len, 0, sizeof(spi_stats_sequence_len));
-		ESP_LOGD(TAG,
-				 "flush DC=%u CS=%u RESET=%u REP=%u STR=%u SEQ=%u OVF=%u",
-				 spi_flush_reason[UCG_FLUSH_DC],
-				 spi_flush_reason[UCG_FLUSH_CS],
-				 spi_flush_reason[UCG_FLUSH_RESET],
-				 spi_flush_reason[UCG_FLUSH_REPEAT],
-				 spi_flush_reason[UCG_FLUSH_STRING],
-				 spi_flush_reason[UCG_FLUSH_SEQUENCE],
-				 spi_flush_reason[UCG_FLUSH_OVERFLOW]);
-		memset(spi_flush_reason, 0, sizeof(spi_flush_reason));
-		ESP_LOGD(TAG, "DC CMD len: 1=%u 2=%u 3=%u 4=%u 5=%u 6=%u 7=%u >=8=%u",
-				 dc_cmd_hist.len[1], dc_cmd_hist.len[2],
-				 dc_cmd_hist.len[3], dc_cmd_hist.len[4],
-				 dc_cmd_hist.len[5], dc_cmd_hist.len[6],
-				 dc_cmd_hist.len[7], dc_cmd_hist.len[8]);
-		ESP_LOGD(TAG, "DC DATA len: 1=%u 2=%u 3=%u 4=%u 5=%u 6=%u 7=%u >=8=%u",
-				 dc_data_hist.len[1], dc_data_hist.len[2],
-				 dc_data_hist.len[3], dc_data_hist.len[4],
-				 dc_data_hist.len[5], dc_data_hist.len[6],
-				 dc_data_hist.len[7], dc_data_hist.len[8]);
-		for (unsigned i = 0; i < DC_HIST_SIZE; i++)
+		if (spi_stats_start_us == 0)
+			spi_stats_start_us = start_us;
+		spi_stats_transactions++;
+		spi_stats_bytes += bytes;
+		spi_stats_source[source]++;
+		/* Update SPI statistics for this transaction
+		The UCG_SPI_TX_SEQUENCE is used in bitmap path and not used
+		in KaRadio project, so UCG_SPI_TX_BUFFERED have more usage */
+		if (source == UCG_SPI_TX_BUFFERED)
 		{
-			if (dc_cmd_hist.byte[i])
-				ESP_LOGD(TAG, "CMD byte %02X: %u", i, dc_cmd_hist.byte[i]);
-
-			if (dc_data_hist.byte[i])
-				ESP_LOGD(TAG, "DATA first byte %02X: %u", i, dc_data_hist.byte[i]);
+			spi_stats_sequence_bytes += bytes;
+			if (bytes == 1)
+				spi_stats_sequence_len[0]++;
+			else if (bytes == 2)
+				spi_stats_sequence_len[1]++;
+			else if (bytes <= 8)
+				spi_stats_sequence_len[2]++;
+			else
+				spi_stats_sequence_len[3]++;
 		}
+		if (elapsed_us > spi_stats_max_us)
+			spi_stats_max_us = elapsed_us;
 
-		memset(&dc_cmd_hist, 0, sizeof(dc_cmd_hist));
-		memset(&dc_data_hist, 0, sizeof(dc_data_hist));
+		if (end_us - spi_stats_start_us >= UCG_SPI_STATS_INTERVAL_US)
+		{
+			ESP_LOGD(TAG, "SPI 10s: tx=%u bytes=%u avg_us=%u max_us=%u seq=%u/%uB buff_len1/2/3-8/9+=%u/%u/%u/%u buf=%u rep=%u str=%u",
+					 spi_stats_transactions, spi_stats_bytes,
+					 spi_stats_transactions ? (uint32_t)((end_us - spi_stats_start_us) / spi_stats_transactions) : 0,
+					 spi_stats_max_us,
+					 spi_stats_source[UCG_SPI_TX_SEQUENCE],
+					 spi_stats_sequence_bytes,
+					 spi_stats_sequence_len[0], spi_stats_sequence_len[1],
+					 spi_stats_sequence_len[2], spi_stats_sequence_len[3],
+					 spi_stats_source[UCG_SPI_TX_BUFFERED], spi_stats_source[UCG_SPI_TX_REPEAT],
+					 spi_stats_source[UCG_SPI_TX_STRING]);
+			spi_stats_start_us = end_us;
+			spi_stats_transactions = 0;
+			spi_stats_bytes = 0;
+			spi_stats_max_us = 0;
+			spi_stats_sequence_bytes = 0;
+			memset(spi_stats_source, 0, sizeof(spi_stats_source));
+			memset(spi_stats_sequence_len, 0, sizeof(spi_stats_sequence_len));
+			ESP_LOGD(TAG,
+					 "flush DC=%u CS=%u RESET=%u REP=%u STR=%u SEQ=%u OVF=%u",
+					 spi_flush_reason[UCG_FLUSH_DC],
+					 spi_flush_reason[UCG_FLUSH_CS],
+					 spi_flush_reason[UCG_FLUSH_RESET],
+					 spi_flush_reason[UCG_FLUSH_REPEAT],
+					 spi_flush_reason[UCG_FLUSH_STRING],
+					 spi_flush_reason[UCG_FLUSH_SEQUENCE],
+					 spi_flush_reason[UCG_FLUSH_OVERFLOW]);
+			memset(spi_flush_reason, 0, sizeof(spi_flush_reason));
+			ESP_LOGD(TAG, "DC CMD len: 1=%u 2=%u 3=%u 4=%u 5=%u 6=%u 7=%u >=8=%u",
+					 dc_cmd_hist.len[1], dc_cmd_hist.len[2],
+					 dc_cmd_hist.len[3], dc_cmd_hist.len[4],
+					 dc_cmd_hist.len[5], dc_cmd_hist.len[6],
+					 dc_cmd_hist.len[7], dc_cmd_hist.len[8]);
+			ESP_LOGD(TAG, "DC DATA len: 1=%u 2=%u 3=%u 4=%u 5=%u 6=%u 7=%u >=8=%u",
+					 dc_data_hist.len[1], dc_data_hist.len[2],
+					 dc_data_hist.len[3], dc_data_hist.len[4],
+					 dc_data_hist.len[5], dc_data_hist.len[6],
+					 dc_data_hist.len[7], dc_data_hist.len[8]);
+			for (unsigned i = 0; i < DC_HIST_SIZE; i++)
+			{
+				if (dc_cmd_hist.byte[i])
+					ESP_LOGD(TAG, "CMD byte %02X: %u", i, dc_cmd_hist.byte[i]);
+
+				if (dc_data_hist.byte[i])
+					ESP_LOGD(TAG, "DATA first byte %02X: %u", i, dc_data_hist.byte[i]);
+			}
+
+			memset(&dc_cmd_hist, 0, sizeof(dc_cmd_hist));
+			memset(&dc_data_hist, 0, sizeof(dc_data_hist));
+		}
 	}
 
 	return result;
@@ -217,12 +232,15 @@ void sendOneByte(ucg_flush_reason_t reason)
 
 	if (oneByte.nb != 0)
 	{
-		spi_flush_reason[reason]++;
+		bool debug_enabled = ucg_debug_enabled();
+		if (debug_enabled)
+			spi_flush_reason[reason]++;
 		memset(&trans_desc, 0, sizeof(spi_transaction_t));
 
 		trans_desc.length = 8 * oneByte.nb; // Number of bits NOT number of bytes.
 		trans_desc.tx_buffer = oneByte.data;
-		dc_stats_record(lcd_dc_level, oneByte.data, oneByte.nb);
+		if (debug_enabled)
+			dc_stats_record(lcd_dc_level, oneByte.data, oneByte.nb);
 		ESP_ERROR_CHECK(ucg_spi_transmit(&trans_desc, UCG_SPI_TX_BUFFERED));
 		oneByte.nb = 0;
 	}

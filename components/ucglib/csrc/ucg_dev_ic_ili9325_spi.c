@@ -39,20 +39,10 @@
 #include "ucg.h"
 
 
-static const ucg_pgm_uint8_t ucg_ili9325_set_pos_seq[] = 
-{
-  UCG_CS(0),					/* enable chip */
-  UCG_C10(0x020),	UCG_VARX(0,0x00, 0), UCG_VARX(0,0x0ff, 0),					/* set x position */
-  UCG_C10(0x021),	UCG_VARY(8,0x01, 0), UCG_VARY(0,0x0ff, 0),		/* set y position */
-  UCG_C10(0x022),							/* write to RAM */
-  UCG_DATA(),								/* change to data mode */
-  UCG_END()
-};
-
 
 static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir0_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* last byte: 0x030 horizontal increment (dir = 0) */
   /* last byte: 0x038 vertical increment (dir = 1) */
@@ -69,7 +59,7 @@ static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir0_seq[] =
 
 static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir1_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* last byte: 0x030 horizontal increment (dir = 0) */
   /* last byte: 0x038 vertical increment (dir = 1) */
@@ -86,7 +76,7 @@ static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir1_seq[] =
 
 static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir2_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* last byte: 0x030 horizontal increment (dir = 0) */
   /* last byte: 0x038 vertical increment (dir = 1) */
@@ -103,7 +93,7 @@ static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir2_seq[] =
 
 static const ucg_pgm_uint8_t ucg_ili9325_set_pos_dir3_seq[] = 
 {
-  UCG_CS(0),					/* enable chip */
+  // UCG_CS(0),					/* enable chip */
   
   /* last byte: 0x030 horizontal increment (dir = 0) */
   /* last byte: 0x038 vertical increment (dir = 1) */
@@ -184,7 +174,7 @@ static ucg_int_t xxxxxx_ucg_handle_ili9325_l90tc(ucg_t *ucg)
     unsigned char pixmap;
     uint8_t bitcnt;
     ucg_com_SetCSLineStatus(ucg, 0);		/* enable chip */
-    ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_seq);	
+    ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_dir0_seq);
     switch(ucg->arg.dir)
     {
       case 0: 
@@ -249,7 +239,7 @@ static ucg_int_t ucg_handle_ili9325_l90tc(ucg_t *ucg)
     unsigned char pixmap;
     uint8_t bitcnt;
     ucg_com_SetCSLineStatus(ucg, 0);		/* enable chip */
-    ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_seq);	
+    ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_dir0_seq);
     buf[0] = 0x001;	// change to 0 (cmd mode)
     buf[1] = 0x020;	// set x
     buf[2] = 0x002;	// change to 1 (arg mode)
@@ -439,7 +429,7 @@ ucg_int_t ucg_dev_ic_ili9325_spi_18(ucg_t *ucg, ucg_int_t msg, void *data)
       if ( ucg_clip_is_pixel_visible(ucg) !=0 )
       {
 	uint8_t c[3];
-	ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_seq);	
+	ucg_com_SendCmdSeq(ucg, ucg_ili9325_set_pos_dir0_seq);
 	c[0] = ucg->arg.pixel.rgb.color[0];
 	c[1] = ucg->arg.pixel.rgb.color[1];
 	c[2] = ucg->arg.pixel.rgb.color[2];

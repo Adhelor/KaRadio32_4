@@ -75,6 +75,7 @@
 #define RPTTRESHOLD pdMS_TO_TICKS(300) // delay for repeat
 #define SHREPEAT pdMS_TO_TICKS(25)	   // short/faster repeat
 #define LOREPEAT pdMS_TO_TICKS(100)	   // long/slower repeat
+#define UCG_FAST_REFRESH_INTERVAL_MS 30
 static TickType_t rptInterval = 0;	   // repeat interval timer
 RTC_DATA_ATTR struct timeval sleep_enter_time;
 
@@ -165,7 +166,7 @@ void setOtaProgress(int percent)
 		wakeLcd();
 		ota_progress_percent = -1;
 		evtClearScreen();
-		evtScreen(sprogress);
+		evtScreen(defaultStateScreen);
 		// if (stateScreen == stime)
 		// toggletime();
 		timerScroll = 0;
@@ -2373,16 +2374,31 @@ void task_lcd(void *pvParams)
 					mTscreen = MTREFRESH;
 					drawScreen();
 				}
-			}
-			else if (timerScroll >= 500) // 500 ms
-			{
-				if (stateScreen == smain)
+#if defined(CONFIG_DISPLAY_TYPE_COLOR) || defined(CONFIG_DISPLAY_TYPE_ALL)
+				if (isColor && !itLcdOut && timerScroll >= UCG_FAST_REFRESH_INTERVAL_MS)
 				{
-					scroll();
-					mTscreen = MTREFRESH;
-				} // display time
-				drawScreen();
-				timerScroll = 0;
+					drawAudioLevelMeterUcg();
+					timerScroll = 0;
+				}
+#endif
+			}
+			else
+			{
+				unsigned scroll_interval = 500;
+#if defined(CONFIG_DISPLAY_TYPE_COLOR) || defined(CONFIG_DISPLAY_TYPE_ALL)
+				if (stateScreen == smain && isColor && smoothScrollUcgSupported())
+					scroll_interval = UCG_FAST_REFRESH_INTERVAL_MS;
+#endif
+				if (timerScroll >= scroll_interval)
+				{
+					if (stateScreen == smain)
+					{
+						scroll();
+						mTscreen = MTREFRESH;
+					} // display time
+					drawScreen();
+					timerScroll = 0;
+				}
 			}
 		}
 

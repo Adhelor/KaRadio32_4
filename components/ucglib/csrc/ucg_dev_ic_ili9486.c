@@ -37,19 +37,9 @@
 
 #include "ucg.h"
 
-const ucg_pgm_uint8_t ucg_ili9486_set_pos_seq[] =
-    {
-        UCG_CS(0), /* enable chip */
-        UCG_C11(0x036, 0x008),
-        UCG_C10(0x02a), UCG_VARX(8, 0x01, 0), UCG_VARX(0, 0x0ff, 0), UCG_A2(0x001, 0x03f), /* set x position */
-        UCG_C10(0x02b), UCG_VARY(8, 0x01, 0), UCG_VARY(0, 0x0ff, 0), UCG_A2(0x001, 0x0df), /* set y position */
-        UCG_C10(0x02c),                                                                    /* write to RAM */
-        UCG_DATA(),                                                                        /* change to data mode */
-        UCG_END()};
-
 const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir0_seq[] =
     {
-        UCG_CS(0), /* enable chip */
+        // UCG_CS(0), /* enable chip */
 
         /* 0x008 horizontal increment (dir = 0) */
         /* 0x008 vertical increment (dir = 1) */
@@ -65,7 +55,7 @@ const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir0_seq[] =
 
 const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir1_seq[] =
     {
-        UCG_CS(0), /* enable chip */
+        // UCG_CS(0), /* enable chip */
         /* 0x008 horizontal increment (dir = 0) */
         /* 0x008 vertical increment (dir = 1) */
         /* 0x048 horizontal deccrement (dir = 2) */
@@ -80,7 +70,7 @@ const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir1_seq[] =
 
 const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir2_seq[] =
     {
-        UCG_CS(0), /* enable chip */
+        // UCG_CS(0), /* enable chip */
 
         /* 0x008 horizontal increment (dir = 0) */
         /* 0x008 vertical increment (dir = 1) */
@@ -97,7 +87,7 @@ const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir2_seq[] =
 
 const ucg_pgm_uint8_t ucg_ili9486_set_pos_dir3_seq[] =
     {
-        UCG_CS(0), /* enable chip */
+        // UCG_CS(0), /* enable chip */
 
         /* 0x008 horizontal increment (dir = 0) */
         /* 0x008 vertical increment (dir = 1) */
@@ -165,7 +155,7 @@ ucg_int_t ucg_handle_ili9486_l90tc(ucg_t *ucg)
     unsigned char pixmap;
     uint8_t bitcnt;
     ucg_com_SetCSLineStatus(ucg, 0); /* enable chip */
-    ucg_com_SendCmdSeq(ucg, ucg_ili9486_set_pos_seq);
+    ucg_com_SendCmdSeq(ucg, ucg_ili9486_set_pos_dir0_seq);
 
     buf[0] = 0x001;  // change to 0 (cmd mode)
     buf[1] = 0x02a;  // set x
@@ -331,7 +321,7 @@ ucg_int_t ucg_dev_ic_ili9486_18(ucg_t *ucg, ucg_int_t msg, void *data)
     if (ucg_clip_is_pixel_visible(ucg) != 0)
     {
       uint8_t c[3];
-      ucg_com_SendCmdSeq(ucg, ucg_ili9486_set_pos_seq);
+      ucg_com_SendCmdSeq(ucg, ucg_ili9486_set_pos_dir0_seq);
       c[0] = ucg->arg.pixel.rgb.color[0];
       c[1] = ucg->arg.pixel.rgb.color[1];
       c[2] = ucg->arg.pixel.rgb.color[2];
