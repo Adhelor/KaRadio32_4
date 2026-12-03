@@ -44,6 +44,7 @@
 #include "audio_renderer.h"
 
 #include "esp_system.h"
+#include "esp_ota_ops.h"
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
 #include "esp_netif.h"
 #include "esp_mac.h"
@@ -132,6 +133,7 @@ sys.i2s and sys.i2s(\"x\"): Display or change the I2S clock speed\r\n\
 sys.erase: erase all recorded configuration and stations.\r\n\
 sys.heap: show the ram heap size\r\n\
 sys.boot: reboot.\r\n\
+sys.rev(ert): Select the other valid OTA image for the next boot (restart required).\r\n\
 sys.sleep: Enter deep sleep mode.\r\n\
 sys.patch and sys.patch(\"x\"): Display or change the VS1053 patch status.\r\n\
 sys.version: Display the Release and Revision numbers\r\n\
@@ -2442,6 +2444,30 @@ void checkCommand(int size, char *s)
 			eeEraseAll();
 		else if (strcmp(tmp + 4, "heap") == 0)
 			heapSize();
+		else if (strcmp(tmp + 4, "rev") == 0 || strcmp(tmp + 4, "revert") == 0)
+		{
+			const esp_partition_t *running = esp_ota_get_running_partition();
+			if (running == NULL)
+			{
+				kprintf("##SYS.REV_ERROR#: Cannot determine the running app partition.\r\n");
+			}
+			else
+			{
+				const esp_partition_t *previous = esp_ota_get_next_update_partition(running);
+				if (previous == NULL || previous == running)
+					kprintf("##SYS.REV_ERROR#: No alternate OTA partition is available.\r\n");
+				else
+				{
+					esp_err_t err = esp_ota_set_boot_partition(previous);
+					if (err != ESP_OK)
+						kprintf("##SYS.REV_ERROR#: Cannot select OTA partition %s (error 0x%x).\r\n",
+								previous->label, (unsigned)err);
+					else
+						kprintf("##SYS.REV#: OTA partition %s selected; restart to boot the previous image.\r\n",
+								previous->label);
+				}
+			}
+		}
 		else if (strcmp(tmp + 4, "boot") == 0)
 		{
 			audio_player_stop(); // Stop the audio player before rebooting
