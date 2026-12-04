@@ -1568,6 +1568,19 @@ static uint8_t audioLevelSegmentCount(uint8_t level)
 	return segments;
 }
 
+static void drawAudioLevelRectUcg(uint16_t x, uint16_t y, uint16_t width, uint16_t height)
+{
+	if (getRotat())
+	{
+		for (uint16_t column = 0; column < width; column++)
+			ucg_DrawVLine(&ucg, x + column, y, height);
+	}
+	else
+	{
+		ucg_DrawBox(&ucg, x, y, width, height);
+	}
+}
+
 static void drawAudioLevelSegmentsUcg(uint16_t bar_x, uint16_t bar_y, uint16_t bar_width,
 									  uint16_t bar_height, uint8_t lit_segments,
 									  uint8_t previous_lit_segments, bool force_redraw)
@@ -1598,12 +1611,18 @@ static void drawAudioLevelSegmentsUcg(uint16_t bar_x, uint16_t bar_y, uint16_t b
 		{
 			ucg_SetColor(&ucg, 0, CBLACK);
 		}
-		ucg_DrawBox(&ucg, bar_x, segment_y, bar_width, segment_height);
+		drawAudioLevelRectUcg(bar_x, segment_y, bar_width, segment_height);
 	}
 }
 
 void drawAudioLevelMeterUcg(void)
 {
+	bool meter_enabled = isTimeScreenActive() &&
+						 (g_device->audio_meter_settings_magic != AUDIO_METER_SETTINGS_MAGIC ||
+						  g_device->audio_meter_show != 0);
+	if (!meter_enabled && !audioLevelMeterDrawn)
+		return;
+
 	if (x < 240)
 		return;
 
@@ -1624,15 +1643,12 @@ void drawAudioLevelMeterUcg(void)
 	if (bar_height < 12 + 11 * 2)
 		return;
 
-	if (g_device->audio_meter_settings_magic == AUDIO_METER_SETTINGS_MAGIC &&
-		g_device->audio_meter_show == 0)
+	if (!meter_enabled)
 	{
 		if (audioLevelMeterDrawn)
 		{
-			ucg_SetClipRange(&ucg, bar_x, bar_y, meter_width, bar_height);
 			ucg_SetColor(&ucg, 0, CBLACK);
-			ucg_DrawBox(&ucg, bar_x, bar_y, meter_width, bar_height);
-			ucg_SetMaxClipRange(&ucg);
+			drawAudioLevelRectUcg(bar_x, bar_y, meter_width, bar_height);
 			resetAudioLevelMeterUcg();
 		}
 		return;
@@ -1651,12 +1667,10 @@ void drawAudioLevelMeterUcg(void)
 		right_segments == audioLevelMeterLastDrawnRight)
 		return;
 
-	ucg_SetClipRange(&ucg, bar_x, bar_y, meter_width, bar_height);
 	drawAudioLevelSegmentsUcg(bar_x, bar_y, bar_width, bar_height, left_segments,
 							  audioLevelMeterLastDrawnLeft, !audioLevelMeterDrawn);
 	drawAudioLevelSegmentsUcg(bar_x + bar_width + bar_gap, bar_y, bar_width, bar_height,
 							  right_segments, audioLevelMeterLastDrawnRight, !audioLevelMeterDrawn);
-	ucg_SetMaxClipRange(&ucg);
 
 	audioLevelMeterLastDrawnLeft = left_segments;
 	audioLevelMeterLastDrawnRight = right_segments;

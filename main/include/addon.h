@@ -189,6 +189,7 @@ struct tm *getDt();
 void deepSleepStart(void);
 void radioToggle(const bool restart);
 void toggletime(void);
+bool isTimeScreenActive(void);
 
 /* Toggle mute: temporarily set volume to 0 and restore previous volume on next call */
 void mute(void);

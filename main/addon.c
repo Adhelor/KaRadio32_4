@@ -625,6 +625,11 @@ void scroll()
 ////////////////////////////
 // Change the current screen
 ////////////////////////////
+bool isTimeScreenActive(void)
+{
+	return stateScreen == stime;
+}
+
 void Screen(typeScreen st)
 {
 	bool screen_changed = stateScreen != st;
