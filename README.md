@@ -1,24 +1,24 @@
-# KaRadio32 S3 – Changelog
+This project is based on original KaRadio32_4 https://github.com/karawin/KaRadio32_4  
+
+Minimal chip revision for ESP32 is 3.0. I'm not using VS1053 in my test build, but support is kept (however not tested)
+
+# KaRadio32 S3/BT – Changelog
 
 ## 1. SSL / ESP32S3 support
 
 The ESP32S3 port would not be practical without SSL support, as most radio streams currently use the HTTPS protocol. For this reason, the WolfSSL component was updated to version 5.6.6-stable-update2-esp32. This is one of the first versions that provides reasonably complete support for ESP32S3 while still remaining compatible with ESP-IDF 4.4.
 
-This version of WolfSSL introduces a different memory management model, and for stable operation a SoC with PSRAM is required.
+This version of WolfSSL introduces a different memory management model, and for stable operation a SoC with PSRAM is required (I was unable to get it work without memory issues and disconnections).
 
 For compatibility, a ZIP archive with the older WolfSSL version is provided. To use it, replace the contents of `components/wolfssl/` with the version from the archive (the correct `user_settings.h` is already included).
 
-The project can also be built using ESP-IDF 5.2, although this requires minor adjustments.
+The project can also be built using ESP-IDF 5.2, although this will need some minor adjustments.
 
 ## 2. Partition table and Flash usage
 
-The partition table has been reorganized to maximize the size of the OTA partitions (OTA_0 and OTA_1). Despite this, the application size is very close to the partition limit:
+The partition table has been reorganized to maximize the size of the OTA partitions (OTA_0 and OTA_1). 
 
-KaRadio32_5.bin size: 0x1e6800 bytes
-Smallest app partition: 0x1eb000 bytes
-Free space: 0x4800 bytes (~1%)
-
-When building with ESP-IDF 5.2, a warning about low free space is generated, even with all heap tracking features disabled in menuconfig.
+Some time ago I tryed to port it to ESP-IDF 5.2, but this framework produces much bigger binaries, without noticable advantages, so I decided to stay with 4.4.8.
 
 For reference, `partitions_X_MB.csv` files are provided for both 4 MB and 8 MB Flash configurations. These can be used to verify the exact layout of the hardware partitions.
 
@@ -49,6 +49,7 @@ Testing shows that the ESP32S3 can decode AAC streams without issues. On an N16R
 This indicates that modules with 4 MB PSRAM should also handle AAC decoding reliably. However, devices with only 520 KB SRAM (without PSRAM) do not have sufficient memory to support AAC decoding.
 
 > tested only on ESP32: In case of ADTS AAC HLS streams the usage of internal RAM memory may cause that Web server is generating Low mem warnings, but audio playback is stable.
+> by the way my test SoC is an ESP32-N8R2 and 2MB of PSRAM is enough.
 
 ## 5. I2S output mode
 
@@ -91,6 +92,7 @@ When Bluetooth mode is active:
 This is due to resource and bandwidth constraints when running A2DP alongside Wi-Fi.
 
 > As a result, switching from WebRadio to Bluetooth can be triggered via a WebUI/telnet command, but switching back requires the encoder, IR, or a direct console connection (UART/USB), as network-based control is not available in Bluetooth mode.
+> At boot in BT sink mode wifi is started to get time from ntp server (using time.cloudflare.com which uses anycast so responds from nearest location)
 
 ## 8. Encoder handling
 
@@ -102,16 +104,18 @@ Thresholds for fast rotation apply a multiplier (acceleration effect), while slo
 
 ## 9. LED and display handling
 
-The status LED brightness can be adjusted in the range of 1–100%, although the response is not linear. ESP32S3 addressable LEDs on devboard are also supported.
+The status LED brightness can be adjusted in the range of 1–100%, although the response is not linear. ESP32S3 addressable LEDs on devboard are also supported (with color change possible).
 
 If two encoders are present and a GPIO is assigned for display backlight control, the brightness can be adjusted by holding and rotating the volume encoder.
 
 ## 10. OTA update
 
-The OTA mechanism has been rewritten, as this fork is not compatible with the original Karawin project due to differences in the partition table.
+The OTA mechanism has been rewritten, as this fork is not compatible with the original Karawin project due to differences in the partition table (and this is one of the reasons to make it standalone project).
 
 OTA updates are now performed through the web interface, which allows selecting and uploading a binary file.
+
 The server requires a complete upload with `Content-Length` and verifies the image before selecting it for boot. Interrupted or invalid uploads fail without switching the boot partition.
+> there is a console command sys.rev(ert) which alows to go back to previous build in case OTA update brings some issues.
 
 For builds that include a display, a simple dynamic PIN verification mechanism has been added (can be disabled from console command) to authorize the update process.
 
@@ -119,7 +123,7 @@ If you use the KaRadio Remote Control app, it will detect a newer version on the
 
 ## 11. Sleep mode
 
-The sleep logic has been redesigned to better match momentary switch behavior.
+The sleep logic has been redesigned to match momentary switch behavior.
 
 Sleep can be triggered by a long press on the second (Volume) encoder.
 Wake-up is performed by any press on the same encoder.
@@ -127,7 +131,7 @@ The encoder button must be connected to an RTC-capable pin.
 
 Sleep can also be triggered via an IR remote or terminal command.
 
-The sleep timer from the WebUI/console triggers a disconnect from the webstream, which then triggers deep sleep based on no-activity detection. The wake timer will trigger an exit from deep sleep and/or a reconnect; however, its countdown is not delayed until either the disconnect or the deep sleep starts.
+The sleep timer from the WebUI/console triggers a disconnect from the webstream, which then can (in future) trigger deep sleep, based on no-activity detection. The wake timer will trigger an exit from deep sleep and/or a reconnect; however, its countdown is not delayed until either the disconnect or the deep sleep starts.
 
 If the display does not support backlight control, it will remain powered during sleep.
 
@@ -135,8 +139,8 @@ Backlight control depends on the display hardware. In modules with an exposed LE
 
 
 ## 12. IR Control
-
-The IR control uses only `customKey` – no predefined NEC commands in software. You don't need to define your keys in the hardware partition; if something is missing, will be created on the first start. To assign keys, use the `ir.assign` command from UART/telnet. There is a simple wizard in the console showing which key should be pressed; the commands are assigned directly from the remote control action (you can skip each command or quit the wizard at any time). On the first assignment, the primary and secondary lists are stored, and each subsequent run overwrites only the secondary commands (use `ir.clear("yes")` to clear all). This approach lets us add additional IR-controlled functions without re-flashing the hardware partition, so in case of future IR command extensions, you will only need to assign missing keys if you want to use them.
+NEC standard only
+The IR control uses only `customKey` – no predefined commands in software. You don't need to define your keys in the hardware partition; if something is missing, will be created on the first start. To assign keys, use the `ir.assign` command from UART/telnet. There is a simple wizard in the console showing which key should be pressed; the commands are assigned directly from the remote control action (you can skip each command or quit the wizard at any time). On the first assignment, the primary and secondary lists are stored, and each subsequent run overwrites only the secondary commands (use `ir.clear("yes")` to clear all). This approach lets us add additional IR-controlled functions without re-flashing the hardware partition, so in case of future IR command extensions, you will only need to assign missing keys if you want to use them.
 
 
 ## 13. GUI
@@ -144,3 +148,12 @@ The IR control uses only `customKey` – no predefined NEC commands in software.
 In the settings tab of the WebUI, there is a simple color scheme manager with a preview and a color picker, allowing you to adjust colors at runtime.
 
 <img width="722" height="384" alt="image" src="https://github.com/user-attachments/assets/f0ce7389-6af8-4406-8902-1b097411bae3" />
+
+## 14. DISPLAY
+
+In case of 320x240 (ILI9341 and ST7789V) some adjustments where made to reduce the amount of SPI transactions, the scroll function for ICY strings is now smoothly shifting whole text around with single pixel offset every 30ms, on time screen there is simple level meter for both chanels, all screens have upper status bar with current samplerate and bitrate with codec information (in case of variable bitrate there is VBR tag instead of value).
+ > On aptX bitrate is not provided so `--k` is displayed instead (this is also displayed on all other codecs before real bitrate is calculated).
+
+## 15. FUTURE
+
+There is a plan for battery powered build with simple OLED display and single encoder as a DIY BT speaker with built in WebRadio, so some more stuff will be tested and encoder UI will be simplyfied to new hardware.
