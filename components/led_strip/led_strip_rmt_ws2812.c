@@ -19,7 +19,7 @@
 #include "led_strip.h"
 #include "driver/rmt.h"
 
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 #define RMT_TX_CHANNEL RMT_CHANNEL_0
 
 static const char *TAG = "ws2812";

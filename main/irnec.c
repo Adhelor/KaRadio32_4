@@ -47,7 +47,6 @@
 #define RTN_REPEAT 0xFF											  /*!< return code for a repeat frame*/
 
 static const char *NEC_TAG = "NEC";
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 /*
  * @brief Check whether duration is around target_us

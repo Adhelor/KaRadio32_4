@@ -69,7 +69,6 @@
 #define TAG "addon"
 #define PCNT_UNIT_ENCODER0 PCNT_UNIT_0 // PCNT unit for encoder 0
 #define PCNT_UNIT_ENCODER1 PCNT_UNIT_1 // PCNT unit for encoder 1
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 // --- repeat thresholds ---
 #define RPTTRESHOLD pdMS_TO_TICKS(300) // delay for repeat
