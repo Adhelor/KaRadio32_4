@@ -25,7 +25,7 @@
  * Copyright 2017 jp Cocatrix (http://www.karawin.fr)
  */
 #define TAG "OTA"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 #include <string.h>
 #include <sys/socket.h>
 #include "esp_system.h"

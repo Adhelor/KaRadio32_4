@@ -158,7 +158,7 @@ void bt_pcm_decoder_task(void *pvParameters)
         int64_t now_us = esp_timer_get_time();
         if (now_us - stats_start_us >= 5000000)
         {
-            ESP_LOGI(BT_AV_TAG, "BT PCM consumer: bytes=%u fifo=%u",
+            ESP_LOGD(BT_AV_TAG, "BT PCM consumer: bytes=%u fifo=%u",
                      (unsigned)consumed_bytes, spiRamFifoFill());
             consumed_bytes = 0;
             stats_start_us = now_us;
@@ -213,7 +213,7 @@ static bool bt_compressed_sync_fifo_epoch(buffer_t *input, unsigned *fifo_epoch,
     }
 
     size_t discarded_bytes = buf_data_unread(input);
-    ESP_LOGI(BT_AV_TAG, "%s FIFO epoch %u -> %u, dropping %u buffered bytes", codec_name,
+    ESP_LOGD(BT_AV_TAG, "%s FIFO epoch %u -> %u, dropping %u buffered bytes", codec_name,
              *fifo_epoch, current_epoch, (unsigned)discarded_bytes);
     *fifo_epoch = current_epoch;
     input->read_pos = input->base;
@@ -282,7 +282,7 @@ void bt_ldac_decoder_task(void *pvParameters)
     uint32_t max_render_us = 0;
     uint32_t max_cycle_us = 0;
     int64_t stats_start_us = esp_timer_get_time();
-    ESP_LOGI(BT_AV_TAG, "Starting compressed LDAC decoder task");
+    ESP_LOGI(BT_AV_TAG, "Starting LDAC decoder task");
 
     while (player->command != CMD_STOP && !_reboot)
     {
@@ -548,7 +548,7 @@ void bt_aptx_decoder_task(void *pvParameters)
     audio_player_set_stream_info(AUDIO_STREAM_CODEC_APTX, pcm_format.sample_rate,
                                  pcm_format.sample_rate * 2 * 16 / 4);
 #endif
-    ESP_LOGI(BT_AV_TAG, "Starting compressed aptX decoder task");
+    ESP_LOGI(BT_AV_TAG, "Starting aptX decoder task");
 
     while (player->command != CMD_STOP && !_reboot)
     {
@@ -823,7 +823,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
     case ESP_A2D_CONNECTION_STATE_EVT:
     {
         a2d = (esp_a2d_cb_param_t *)(p_param);
-        ESP_LOGI(BT_AV_TAG, "a2dp conn_state_cb, state %d", a2d->conn_stat.state);
+        ESP_LOGD(BT_AV_TAG, "a2dp conn_state_cb, state %d", a2d->conn_stat.state);
         if (ESP_A2D_CONNECTION_STATE_DISCONNECTED == a2d->conn_stat.state)
         {
             _bt_conn_state = ESP_A2D_CONNECTION_STATE_DISCONNECTED;
@@ -898,12 +898,8 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
     case ESP_A2D_AUDIO_STATE_EVT:
     {
         a2d = (esp_a2d_cb_param_t *)(p_param);
-        ESP_LOGI(BT_AV_TAG, "a2dp audio_state_cb state %d", a2d->audio_stat.state);
+        ESP_LOGD(BT_AV_TAG, "a2dp audio_state_cb state %d", a2d->audio_stat.state);
         m_audio_state = a2d->audio_stat.state;
-
-        // Fetch the verified active codec ID from your Bluedroid control block
-        // 0 = SBC, 2 = AAC, 0xFF = Vendor Proprietary (aptX/LDAC)
-        uint8_t active_codec = bta_av_co_get_current_codec_id();
 
         if (ESP_A2D_AUDIO_STATE_STARTED == a2d->audio_stat.state)
         {
@@ -917,38 +913,14 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
                 if (player->command == CMD_PAUSE && player->decoder_status == RUNNING)
                 {
                     player->command = CMD_RESUME;
-                    ESP_LOGI(BT_AV_TAG, "Persistent decoder un-paused smoothly via AUDIO_BT state.");
+                    ESP_LOGI(BT_AV_TAG, "Persistent decoder Resumed.");
                 }
                 else
                 {
-                    // COLD START SEQUENCE: Explicitly inject the genuine codec profile type
-                    // into the media_stream container BEFORE calling audio_player_start()!
+                    // The connected-state handler already selected the negotiated decoder.
+                    // Keep that selection instead of re-querying Bluedroid during audio start.
                     if (player->media_stream)
                     {
-                        if (active_codec == 2) // AAC (MPEG-2, 4 AAC)
-                        {
-                            player->media_stream->content_type = AUDIO_BT_AAC;
-                            ESP_LOGI(BT_AV_TAG, "Mapping cold-start pipeline to native AUDIO_BT_AAC track.");
-                        }
-#if defined(CONFIG_BT_A2DP_LDAC_DECODER) && CONFIG_BT_A2DP_LDAC_DECODER
-                        else if (active_codec == 0xFF && bta_av_co_get_current_ldac_audio_format(NULL, NULL))
-                        {
-                            player->media_stream->content_type = AUDIO_BT_LDAC;
-                            ESP_LOGI(BT_AV_TAG, "Mapping cold-start pipeline to compressed AUDIO_BT_LDAC track.");
-                        }
-#endif
-#if defined(CONFIG_BT_A2DP_APTX_DECODER) && CONFIG_BT_A2DP_APTX_DECODER
-                        else if (active_codec == 0xFF && bt_is_current_aptx_codec())
-                        {
-                            player->media_stream->content_type = AUDIO_BT_APTX;
-                            ESP_LOGI(BT_AV_TAG, "Mapping cold-start pipeline to compressed AUDIO_BT_APTX track.");
-                        }
-#endif
-                        else // Fallback to PCM for SBC and unhandled codecs
-                        {
-                            player->media_stream->content_type = AUDIO_BT_PCM;
-                            ESP_LOGI(BT_AV_TAG, "Mapping cold-start pipeline to native AUDIO_BT_PCM track.");
-                        }
                         player->media_stream->eof = false;
                     }
 
@@ -972,7 +944,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
             if (player && player->decoder_status == RUNNING)
             {
                 player->command = CMD_PAUSE;
-                ESP_LOGI(BT_AV_TAG, "Active decoder thread successfully locked to persistent standby loop.");
+                ESP_LOGI(BT_AV_TAG, "Active decoder thread Paused.");
             }
 
             const char *meta = clientGetHeader()->members.mArr[ICY_TITLE];
@@ -1016,7 +988,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
         a2d = (esp_a2d_cb_param_t *)(p_param);
         uint8_t codec_type = a2d->audio_cfg.mcc.type;
 
-        ESP_LOGI(BT_AV_TAG, "A2DP audio_cfg_cb, true codec type: %d", codec_type);
+        ESP_LOGD(BT_AV_TAG, "A2DP audio_cfg_cb, true codec type: %d", codec_type);
 
         renderer_config_t *renderer_instance = renderer_get();
         int sample_rate = 44100; // Default baseline fallback
@@ -1093,7 +1065,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
     case ESP_A2D_SEP_REG_STATE_EVT:
     {
         a2d = (esp_a2d_cb_param_t *)p_param;
-        ESP_LOGI(BT_AV_TAG, "A2DP SEP registration seid=%u state=%u",
+        ESP_LOGD(BT_AV_TAG, "A2DP SEP registration seid=%u state=%u",
                  a2d->a2d_sep_reg_stat.seid, a2d->a2d_sep_reg_stat.reg_state);
         esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_GENERAL_DISCOVERABLE);
         break;
@@ -1124,14 +1096,14 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
 
 static void bt_av_hdl_avrc_ct_evt(uint16_t event, void *p_param)
 {
-    ESP_LOGI(BT_RC_CT_TAG, "%s event: %d", __func__, event);
+    ESP_LOGD(BT_RC_CT_TAG, "%s event: %d", __func__, event);
     esp_avrc_ct_cb_param_t *rc = (esp_avrc_ct_cb_param_t *)(p_param);
     switch (event)
     {
     case ESP_AVRC_CT_CONNECTION_STATE_EVT:
     {
         uint8_t *bda = rc->conn_stat.remote_bda;
-        ESP_LOGI(BT_AV_TAG, "avrc conn_state evt: state %d, [%02x:%02x:%02x:%02x:%02x:%02x]",
+        ESP_LOGD(BT_AV_TAG, "avrc conn_state evt: state %d, [%02x:%02x:%02x:%02x:%02x:%02x]",
                  rc->conn_stat.connected, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
         if (rc->conn_stat.connected)
         {
@@ -1175,13 +1147,13 @@ static void bt_av_hdl_avrc_ct_evt(uint16_t event, void *p_param)
     }
     case ESP_AVRC_CT_PASSTHROUGH_RSP_EVT:
     {
-        ESP_LOGI(BT_RC_CT_TAG, "AVRC passthrough rsp: key_code 0x%x, key_state %d, rsp_code %d", rc->psth_rsp.key_code,
+        ESP_LOGD(BT_RC_CT_TAG, "AVRC passthrough rsp: key_code 0x%x, key_state %d, rsp_code %d", rc->psth_rsp.key_code,
                  rc->psth_rsp.key_state, rc->psth_rsp.rsp_code);
         break;
     }
     case ESP_AVRC_CT_METADATA_RSP_EVT:
     {
-        ESP_LOGI(BT_AV_TAG, "avrc metadata rsp: attribute id 0x%x, %s", rc->meta_rsp.attr_id, rc->meta_rsp.attr_text);
+        ESP_LOGD(BT_AV_TAG, "avrc metadata rsp: attribute id 0x%x, %s", rc->meta_rsp.attr_id, rc->meta_rsp.attr_text);
 
         uint8_t icy_header_num = 0xFF;
         uint8_t metadata_bit = 0;
@@ -1231,7 +1203,7 @@ static void bt_av_hdl_avrc_ct_evt(uint16_t event, void *p_param)
     }
     case ESP_AVRC_CT_CHANGE_NOTIFY_EVT:
     {
-        ESP_LOGI(BT_RC_CT_TAG, "AVRC event notification: %d", rc->change_ntf.event_id);
+        ESP_LOGD(BT_RC_CT_TAG, "AVRC event notification: %d", rc->change_ntf.event_id);
         switch (rc->change_ntf.event_id)
         {
         case ESP_AVRC_RN_PLAY_STATUS_CHANGE:
@@ -1256,7 +1228,7 @@ static void bt_av_hdl_avrc_ct_evt(uint16_t event, void *p_param)
     }
     case ESP_AVRC_CT_REMOTE_FEATURES_EVT:
     {
-        ESP_LOGI(BT_RC_CT_TAG, "AVRC remote features %x, TG features %x", rc->rmt_feats.feat_mask, rc->rmt_feats.tg_feat_flag);
+        ESP_LOGD(BT_RC_CT_TAG, "AVRC remote features %x, TG features %x", rc->rmt_feats.feat_mask, rc->rmt_feats.tg_feat_flag);
         break;
     }
     default:
@@ -1271,7 +1243,7 @@ void bt_app_rc_tg_cb(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *param
 }
 static void bt_av_hdl_avrc_tg_evt(uint16_t event, void *p_param)
 {
-    ESP_LOGI(BT_RC_TG_TAG, "%s event: %d", __func__, event);
+    ESP_LOGD(BT_RC_TG_TAG, "%s event: %d", __func__, event);
 
     esp_avrc_tg_cb_param_t *rc = (esp_avrc_tg_cb_param_t *)(p_param);
 
@@ -1281,7 +1253,7 @@ static void bt_av_hdl_avrc_tg_evt(uint16_t event, void *p_param)
     case ESP_AVRC_TG_CONNECTION_STATE_EVT:
     {
         uint8_t *bda = rc->conn_stat.remote_bda;
-        ESP_LOGI(BT_RC_TG_TAG, "AVRC conn_state evt: state %d, [%02x:%02x:%02x:%02x:%02x:%02x]",
+        ESP_LOGD(BT_RC_TG_TAG, "AVRC conn_state evt: state %d, [%02x:%02x:%02x:%02x:%02x:%02x]",
                  rc->conn_stat.connected, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
 
         break;
@@ -1289,20 +1261,20 @@ static void bt_av_hdl_avrc_tg_evt(uint16_t event, void *p_param)
     /* when passthrough commanded, this event comes */
     case ESP_AVRC_TG_PASSTHROUGH_CMD_EVT:
     {
-        ESP_LOGI(BT_RC_TG_TAG, "AVRC passthrough cmd: key_code 0x%x, key_state %d", rc->psth_cmd.key_code, rc->psth_cmd.key_state);
+        ESP_LOGD(BT_RC_TG_TAG, "AVRC passthrough cmd: key_code 0x%x, key_state %d", rc->psth_cmd.key_code, rc->psth_cmd.key_state);
         break;
     }
     /* when absolute volume command from remote device set, this event comes */
     case ESP_AVRC_TG_SET_ABSOLUTE_VOLUME_CMD_EVT:
     {
-        ESP_LOGI(BT_RC_TG_TAG, "AVRC set absolute volume: %d%%", (int)rc->set_abs_vol.volume * 100 / 0x7f);
+        ESP_LOGD(BT_RC_TG_TAG, "AVRC set absolute volume: %d%%", (int)rc->set_abs_vol.volume * 100 / 0x7f);
         volume_set_by_controller(rc->set_abs_vol.volume);
         break;
     }
     /* when notification registered, this event comes */
     case ESP_AVRC_TG_REGISTER_NOTIFICATION_EVT:
     {
-        ESP_LOGI(BT_RC_TG_TAG, "AVRC register event notification: %d, param: 0x%x", rc->reg_ntf.event_id, rc->reg_ntf.event_parameter);
+        ESP_LOGD(BT_RC_TG_TAG, "AVRC register event notification: %d, param: 0x%x", rc->reg_ntf.event_id, rc->reg_ntf.event_parameter);
         if (rc->reg_ntf.event_id == ESP_AVRC_RN_VOLUME_CHANGE)
         {
             //    s_volume_notify = true;
@@ -1315,7 +1287,7 @@ static void bt_av_hdl_avrc_tg_evt(uint16_t event, void *p_param)
     /* when feature of remote device indicated, this event comes */
     case ESP_AVRC_TG_REMOTE_FEATURES_EVT:
     {
-        ESP_LOGI(BT_RC_TG_TAG, "AVRC remote features: %x, CT features: %x", rc->rmt_feats.feat_mask, rc->rmt_feats.ct_feat_flag);
+        ESP_LOGD(BT_RC_TG_TAG, "AVRC remote features: %x, CT features: %x", rc->rmt_feats.feat_mask, rc->rmt_feats.ct_feat_flag);
         break;
     }
     /* others */
@@ -1331,9 +1303,9 @@ static void bt_av_hdl_avrc_tg_evt(uint16_t event, void *p_param)
 
 void bt_app_a2d_cb(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *param)
 {
+    ESP_LOGD(BT_AV_TAG, "%s event: %d", __func__, event);
     switch (event)
-    {
-        ESP_LOGI(BT_AV_TAG, "%s event: %d", __func__, event);
+    {       
     case ESP_A2D_CONNECTION_STATE_EVT:
     case ESP_A2D_AUDIO_STATE_EVT:
     case ESP_A2D_AUDIO_CFG_EVT:
@@ -1365,7 +1337,7 @@ void bt_app_a2d_data_cb(const uint8_t *data, uint32_t len)
             // Force restart pipeline
             audio_player_start();
             renderer_start();
-            ESP_LOGI(BT_AV_TAG, "Forced pipeline restart on incoming audio data");
+            ESP_LOGD(BT_AV_TAG, "Forced pipeline restart on incoming audio data");
         }
 
         int result = audio_stream_consumer((const char *)data, len);
@@ -1374,7 +1346,7 @@ void bt_app_a2d_data_cb(const uint8_t *data, uint32_t len)
         {
             if (pcm_initial_logs < 5)
             {
-                ESP_LOGI(BT_AV_TAG,
+                ESP_LOGD(BT_AV_TAG,
                          "BT PCM callback #%u: len=%u result=%d command=%d audio_state=%d fifo=%u",
                          (unsigned)(pcm_initial_logs + 1), (unsigned)len, result,
                          player->command, m_audio_state, spiRamFifoFill());
@@ -1389,7 +1361,7 @@ void bt_app_a2d_data_cb(const uint8_t *data, uint32_t len)
             pcm_callbacks++;
             if (now_us - pcm_stats_start_us >= 5000000)
             {
-                ESP_LOGI(BT_AV_TAG,
+                ESP_LOGD(BT_AV_TAG,
                          "BT PCM ingress: callbacks=%u input=%u accepted=%u fifo=%u result=%d",
                          (unsigned)pcm_callbacks, (unsigned)pcm_input_bytes,
                          (unsigned)pcm_accepted_bytes, spiRamFifoFill(), result);
@@ -1475,11 +1447,11 @@ void bt_app_alloc_meta_buffer(esp_avrc_ct_cb_param_t *param)
     memcpy(attr_text, rc->meta_rsp.attr_text, rc->meta_rsp.attr_length);
     attr_text[rc->meta_rsp.attr_length] = 0;
     rc->meta_rsp.attr_text = attr_text;
-    ESP_LOGI(BT_RC_CT_TAG, "Allocated metadata buffer: %s", rc->meta_rsp.attr_text);
+    ESP_LOGD(BT_RC_CT_TAG, "Allocated metadata buffer: %s", rc->meta_rsp.attr_text);
 }
 void bt_app_rc_ct_cb(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t *param)
 {
-    ESP_LOGI(BT_RC_CT_TAG, "%s event: %d", __func__, event);
+    ESP_LOGD(BT_RC_CT_TAG, "%s event: %d", __func__, event);
     switch (event)
     {
     case ESP_AVRC_CT_METADATA_RSP_EVT:

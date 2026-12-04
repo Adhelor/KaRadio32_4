@@ -6,7 +6,7 @@
 //////////////////////////////////////////////////
 // esp32
 #define TAG "NTP"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 //
 #include <stdio.h>
 #include <stdarg.h>
@@ -71,7 +71,7 @@ bool ntp_get_time(struct tm **dt)
 			struct sockaddr_in *ipv4 = (struct sockaddr_in *)p->ai_addr;
 			char *current_ip = inet_ntoa(ipv4->sin_addr); // Reliable static buffer conversion
 
-			ESP_LOGI(TAG, "NTP: Querying server %s (attempt %d)", current_ip ? current_ip : "unknown", retry + 1);
+			ESP_LOGD(TAG, "NTP: Querying server %s (attempt %d)", current_ip ? current_ip : "unknown", retry + 1);
 
 			if ((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 			{

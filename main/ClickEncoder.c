@@ -10,7 +10,7 @@
 // ----------------------------------------------------------------------------
 
 #define TAG "ClickEncoder"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 // ----------------------------------------------------------------------------
 #include <stddef.h>
 #include <string.h>
@@ -79,7 +79,7 @@ void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gp
       .counter_l_lim = -100            // Set a lower limit for the counter
   };
 
-  ESP_LOGI(TAG, "Configuring PCNT unit... %u kHz", (esp_clk_apb_freq() / 1000));
+  ESP_LOGD(TAG, "Configuring PCNT unit... %u kHz", (esp_clk_apb_freq() / 1000));
   esp_err_t err = pcnt_unit_config(&pcnt_config);
   if (err != ESP_OK)
   {
@@ -89,7 +89,7 @@ void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gp
 
   // Enable and configure the PCNT filter
   pcnt_set_filter_value(unit, filterVal); // Filter pulses shorter than 200 clock cycles
-  ESP_LOGI(TAG, "PCNT filter value %d, set to %u micro Seconds", filterVal, ((filterVal * 1000) / (esp_clk_apb_freq() / 1000)));
+  ESP_LOGD(TAG, "PCNT filter value %d, set to %u micro Seconds", filterVal, ((filterVal * 1000) / (esp_clk_apb_freq() / 1000)));
   pcnt_filter_enable(unit);
 
   // Initialize the counter
@@ -103,10 +103,10 @@ void pcnt_encoder_init(pcnt_unit_t unit, gpio_num_t sig_gpio, gpio_num_t ctrl_gp
 
   // Start the counter
   pcnt_counter_resume(unit);
-  ESP_LOGI(TAG, "PCNT initialization complete: Unit=%d, Signal GPIO=%d, Control GPIO=%d", unit, sig_gpio, ctrl_gpio);
+  ESP_LOGD(TAG, "PCNT initialization complete: Unit=%d, Signal GPIO=%d, Control GPIO=%d", unit, sig_gpio, ctrl_gpio);
 
-  ESP_LOGI(TAG, "Signal GPIO=%d, Control GPIO=%d", sig_gpio, ctrl_gpio);
-  ESP_LOGI(TAG, "Signal GPIO state: %d, Control GPIO state: %d",
+  ESP_LOGD(TAG, "Signal GPIO=%d, Control GPIO=%d", sig_gpio, ctrl_gpio);
+  ESP_LOGD(TAG, "Signal GPIO state: %d, Control GPIO state: %d",
            gpio_get_level(sig_gpio), gpio_get_level(ctrl_gpio));
   gpio_config_t io_conf = {
       .pin_bit_mask = (1ULL << sig_gpio) | (1ULL << ctrl_gpio),
@@ -141,7 +141,7 @@ Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, u
         .pull_down_en = GPIO_PULLDOWN_DISABLE, // Check if pull-down is disabled
         .intr_type = GPIO_INTR_DISABLE,
     };
-    ESP_LOGI(TAG, "pull_up_en: %d, pull_down_en: %d", btn_conf.pull_up_en, btn_conf.pull_down_en);
+    ESP_LOGD(TAG, "pull_up_en: %d, pull_down_en: %d", btn_conf.pull_up_en, btn_conf.pull_down_en);
     gpio_config(&btn_conf);
   }
   enc->pcnt_unit = pcnt_unit;
@@ -165,7 +165,7 @@ Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, u
 
   // Initialize PCNT for the encoder
   pcnt_encoder_init(pcnt_unit, A, B, encoder_id);
-  ESP_LOGI(TAG, "Encoder initialized: A=%d, B=%d, BTN=%d, PCNT_UNIT=%d", A, B, BTN, pcnt_unit);
+  ESP_LOGD(TAG, "Encoder initialized: A=%d, B=%d, BTN=%d, PCNT_UNIT=%d", A, B, BTN, pcnt_unit);
 
   return enc;
 }
@@ -253,7 +253,7 @@ void setHalfStep(Encoder_t *encoder, uint8_t halfStep)
     pcnt_set_mode(encoder->pcnt_unit, PCNT_CHANNEL_0, PCNT_COUNT_INC, PCNT_COUNT_DEC, PCNT_MODE_KEEP, PCNT_MODE_KEEP);
   }
 
-  ESP_LOGI(TAG, "Encoder %d set to %s-step mode", encoder->pcnt_unit, halfStep ? "half" : "normal");
+  ESP_LOGD(TAG, "Encoder %d set to %s-step mode", encoder->pcnt_unit, halfStep ? "half" : "normal");
 }
 IRAM_ATTR void service(Encoder_t *enc)
 {

@@ -1892,7 +1892,7 @@ static UINT8 bta_av_co_audio_sink_supports_config(UINT8 codec_type, const UINT8 
         break;
     }
 
-    ESP_LOGI("sink_supports_config", "bta_av_co_audio_sink_supports_config: codec_type=%d, status=%d", codec_type, status);
+    ESP_LOGD("sink_supports_config", "bta_av_co_audio_sink_supports_config: codec_type=%d, status=%d", codec_type, status);
     return status;
 }
 /*******************************************************************************

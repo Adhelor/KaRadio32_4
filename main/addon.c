@@ -2338,7 +2338,7 @@ void task_lcd(void *pvParams)
 	event_lcd_t evt;  // lcd event
 	evt.lline = NULL; // no line
 	event_lcd_t evt1; // lcd event
-	ESP_LOGI(TAG, "task_lcd Started, LCD Type %d", lcd_type);
+	ESP_LOGD(TAG, "task_lcd Started, LCD Type %d", lcd_type);
 	defaultStateScreen = (g_device->options32 & T_TOGGLETIME) ? stime : smain;
 	volume = getIvol();
 	static time_t last_lcd_ts = 0;
@@ -2351,7 +2351,7 @@ void task_lcd(void *pvParams)
 		setVolumeU8g2(volume);
 #endif
 	option_get_lcd_blv(&blv); // init backlight value;
-	ESP_LOGI(TAG, "lcd backlight %d", blv);
+	ESP_LOGD(TAG, "lcd backlight %d", blv);
 	if (blv > 100)
 	{
 		blv = 100;

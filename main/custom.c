@@ -92,7 +92,7 @@ void LedBacklightInit()
 	gpio_get_lcd_backlightl(&lcdb);
 	if (lcdb != GPIO_NONE)
 	{
-		ESP_LOGI(TAG, "Initializing LCD backlight on GPIO %d", lcdb);
+		ESP_LOGD(TAG, "Initializing LCD backlight on GPIO %d", lcdb);
 		gpio_output_conf(lcdb);
 		gpio_set_level(lcdb, 1);
 		backlight_init();

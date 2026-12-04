@@ -511,7 +511,7 @@ void initStatusLED()
 	xTaskCreatePinnedToCore(ledBlinkTask, "ledBlinkTask", 756, NULL, PRIO_UART, &pxCreatedTask, CPU_ST_LED); // #memchange 756 | 2048 if esp_log used
 
 #endif
-	ESP_LOGI(TAG, "%s task: %x", "uartIfaceTask", (unsigned int)pxCreatedTask);
+	ESP_LOGD(TAG, "%s task: %x", "uartIfaceTask", (unsigned int)pxCreatedTask);
 }
 void tsocket(const char *lab, uint32_t cnt)
 {
@@ -1908,13 +1908,13 @@ void app_main()
 	lcd_welcome("", "STARTING");
 	// volume
 	setIvol(g_device->vol);
-	ESP_LOGI(TAG, "Volume set to %d", g_device->vol);
+	ESP_LOGD(TAG, "Volume set to %d", g_device->vol);
 
 	xTaskCreatePinnedToCore(timerTask, "timerTask", 1920, NULL, PRIO_TIMER, &pxCreatedTask, CPU_TIMER); // #memchange 2176
-	ESP_LOGI(TAG, "%s task: %x", "t0", (unsigned int)pxCreatedTask);
+	ESP_LOGD(TAG, "%s task: %x", "t0", (unsigned int)pxCreatedTask);
 
 	xTaskCreatePinnedToCore(uartIfaceTask, "uartIfaceTask", 3072, NULL, PRIO_UART, &pxCreatedTask, CPU_UART); // #memchange 3072
-	ESP_LOGI(TAG, "%s task: %x", "uartIfaceTask", (unsigned int)pxCreatedTask);
+	ESP_LOGD(TAG, "%s task: %x", "uartIfaceTask", (unsigned int)pxCreatedTask);
 
 	// init player config
 	player_config = (player_t *)kcalloc(1, sizeof(player_t));
@@ -1956,7 +1956,7 @@ Option_test:
 		if (err)
 			ESP_LOGE(TAG, "mDNS Init failed: %d", err);
 		else
-			ESP_LOGI(TAG, "mDNS Init ok");
+			ESP_LOGD(TAG, "mDNS Init ok");
 
 		// set hostname and instance name
 		if ((strlen(g_device->hostname) == 0) || (strlen(g_device->hostname) > HOSTLEN))
@@ -1987,11 +1987,11 @@ Option_test:
 #else
 		xTaskCreatePinnedToCore(clientTask, "clientTask", 4608, NULL, PRIO_CLIENT, &pxCreatedTask, CPU_CLIENT); // 12 KB: enough for wolfSSL debug logging
 #endif
-		ESP_LOGI(TAG, "%s task: %x", "clientTask", (unsigned int)pxCreatedTask);
+		ESP_LOGD(TAG, "%s task: %x", "clientTask", (unsigned int)pxCreatedTask);
 		vTaskDelay(pdMS_TO_TICKS(10));
 
 		xTaskCreatePinnedToCore(serversTask, "serversTask", 3072, NULL, PRIO_SERVER, &pxCreatedTask, CPU_SERVER); // #memchange 2560
-		ESP_LOGI(TAG, "%s task: %x", "serversTask", (unsigned int)pxCreatedTask);
+		ESP_LOGD(TAG, "%s task: %x", "serversTask", (unsigned int)pxCreatedTask);
 		vTaskDelay(pdMS_TO_TICKS(10));
 	}
 	else
@@ -2004,19 +2004,19 @@ Option_test:
 		}
 
 		// xTaskCreatePinnedToCore(serversTask, "serversTask", 3072, NULL, PRIO_SERVER, &pxCreatedTask, CPU_SERVER); // #memchange 2560
-		ESP_LOGI(TAG, "%s task: %x", "serversTask", (unsigned int)pxCreatedTask);
+		ESP_LOGD(TAG, "%s task: %x", "serversTask", (unsigned int)pxCreatedTask);
 		vTaskDelay(pdMS_TO_TICKS(10));
 
 		//	We're in bluetooth mode, block here
 		ESP_LOGI(TAG, "Running in BT mode");
 		vTaskDelay(pdMS_TO_TICKS(10));
-		ESP_LOGI(TAG, "RAM left: %u", esp_get_free_heap_size());
+		ESP_LOGD(TAG, "RAM left: %u", esp_get_free_heap_size());
 		start_wifi();
 		start_network();
 	}
 	// #memchange
 	xTaskCreatePinnedToCore(task_addon, "task_addon", 2560, NULL, PRIO_ADDON, &pxCreatedTask, CPU_ADDON); // #memchange 2816
-	ESP_LOGI(TAG, "%s task: %x", "task_addon", (unsigned int)pxCreatedTask);
+	ESP_LOGD(TAG, "%s task: %x", "task_addon", (unsigned int)pxCreatedTask);
 
 	vTaskDelay(pdMS_TO_TICKS(1000)); // wait tasks init
 	ESP_LOGI(TAG, " Init Done");

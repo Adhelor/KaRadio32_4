@@ -5,7 +5,7 @@
  *******************************************************************************/
 
 #define TAG "Interface"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #include "interface.h"
 #include "stdio.h"

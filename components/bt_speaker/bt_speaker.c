@@ -46,7 +46,7 @@
 #include "webclient.h"
 
 #define TAG "BT_SPEAKER"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 // extern void clearHeaders(void);
 uint8_t bt_sindex = 0xFF; // source device index - 0xFF = not connected /
 static renderer_config_t *ren_conf = NULL;
@@ -282,7 +282,7 @@ static void bt_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
     case ESP_BT_GAP_READ_REMOTE_NAME_EVT:
         if (param->read_rmt_name.stat == ESP_BT_STATUS_SUCCESS)
         {
-            ESP_LOGI(BT_AV_TAG, "Device name: %s [%02x:%02x:%02x:%02x:%02x:%02x]",
+            ESP_LOGD(BT_AV_TAG, "Device name: %s [%02x:%02x:%02x:%02x:%02x:%02x]",
                      param->read_rmt_name.rmt_name,
                      param->read_rmt_name.bda[0], param->read_rmt_name.bda[1], param->read_rmt_name.bda[2],
                      param->read_rmt_name.bda[3], param->read_rmt_name.bda[4], param->read_rmt_name.bda[5]);
@@ -290,7 +290,7 @@ static void bt_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
         }
         else
         {
-            ESP_LOGI(BT_AV_TAG, "Device name: [unknown] [%02x:%02x:%02x:%02x:%02x:%02x]",
+            ESP_LOGD(BT_AV_TAG, "Device name: [unknown] [%02x:%02x:%02x:%02x:%02x:%02x]",
                      param->read_rmt_name.bda[0], param->read_rmt_name.bda[1], param->read_rmt_name.bda[2],
                      param->read_rmt_name.bda[3], param->read_rmt_name.bda[4], param->read_rmt_name.bda[5]);
         }
@@ -323,7 +323,7 @@ void btSramInit(void)
     spiRamFifoDestroy();
     setSPIRAMSIZE(target_bytes);
 
-    ESP_LOGI(BT_AV_TAG, "Reconfiguring dedicated Bluetooth buffer to %d KB in PSRAM", BTRAM_SIZE);
+    ESP_LOGD(BT_AV_TAG, "Reconfiguring dedicated Bluetooth buffer to %d KB in PSRAM", BTRAM_SIZE);
 
     if (!spiRamFifoInit())
     {
@@ -346,7 +346,7 @@ void bt_speaker_start(renderer_config_t *renderer_config)
     if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_IDLE)
     {
         esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
-        ESP_LOGI(BT_AV_TAG, "BT config: mode=%d, ble_max_conn=%d, bt_max_acl_conn=%d",
+        ESP_LOGD(BT_AV_TAG, "BT config: mode=%d, ble_max_conn=%d, bt_max_acl_conn=%d",
                  bt_cfg.mode, bt_cfg.ble_max_conn, bt_cfg.bt_max_acl_conn);
         esp_err_t ret = esp_bt_controller_init(&bt_cfg);
         if (ret != ESP_OK)
@@ -356,7 +356,7 @@ void bt_speaker_start(renderer_config_t *renderer_config)
             return;
         }
     }
-    ESP_LOGI(BT_AV_TAG, "larggest free block %d bytes", esp_get_free_heap_size());
+    ESP_LOGD(BT_AV_TAG, "larggest free block %d bytes", esp_get_free_heap_size());
     // esp_err_t err = esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT);
     if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_INITED)
     {
@@ -715,14 +715,14 @@ void bt_update_bonded_device(int esp_index, const uint8_t *mac, const char *name
     bt_bonded_list_t list;
     gpio_get_bt_bonded_list(&list);
 
-    static int pending_idx = -1;
+    // static int pending_idx = -1;
     static uint8_t pending_mac[6] = {0};
     static bool mac_stored = false;
 
     if (mac && !name)
     {
         // First call: store index and MAC, set index if found or add new with MAC as name
-        pending_idx = esp_index;
+        // pending_idx = esp_index;
         memcpy(pending_mac, mac, 6);
         mac_stored = true;
 
@@ -735,7 +735,7 @@ void bt_update_bonded_device(int esp_index, const uint8_t *mac, const char *name
                 break;
             }
         }
-        ESP_LOGI(TAG, "bt_update_bonded_device: found=%d, count=%d", found, list.count);
+        ESP_LOGD(TAG, "bt_update_bonded_device: found=%d, count=%d", found, list.count);
         if (found == -1 && list.count < MAX_BT_BONDS)
         {
             found = list.count;
@@ -799,7 +799,7 @@ void bt_update_bonded_device(int esp_index, const uint8_t *mac, const char *name
         // No need to update bt_sindex here, as it was handled in the MAC branch
 
         mac_stored = false;
-        pending_idx = -1;
+        // pending_idx = -1;
         memset(pending_mac, 0, sizeof(pending_mac));
     }
 }

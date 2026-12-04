@@ -8,7 +8,7 @@
 	minimal implementaion for log and command
 */
 #define TAG "TELNET"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #include <stdio.h>
 #include <stdarg.h>

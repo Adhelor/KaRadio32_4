@@ -34,7 +34,7 @@
 #endif
 
 #define TAG "Renderer"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #define ARRAY_LEN(x) (sizeof(x) / sizeof((x)[0]))
 #define VOL_LUT_MAX (ARRAY_LEN(vol_map) - 1)
@@ -717,7 +717,7 @@ bool init_i2s(/*renderer_config_t *config*/)
 		else
 			i2s_driver_installed = true;
 	}
-	ESP_LOGI(TAG, "DMA Malloc info, datalen=blocksize=%d, dma_buf_count=%d", bl * sizeof(uint16_t), bc);
+	ESP_LOGD(TAG, "DMA Malloc info, datalen=blocksize=%d, dma_buf_count=%d", bl * sizeof(uint16_t), bc);
 	if (config->output_mode == DAC_BUILT_IN)
 	{
 		if (i2s_set_pin(config->i2s_num, NULL) != ESP_OK)
@@ -737,7 +737,7 @@ bool init_i2s(/*renderer_config_t *config*/)
 			}
 			extern bool dac_level;
 			extern gpio_num_t dac;
-			ESP_LOGI(TAG, "DAC level: %d, DAC pin: %d", dac_level ? 1 : 0, dac);
+			ESP_LOGD(TAG, "DAC level: %d, DAC pin: %d", dac_level ? 1 : 0, dac);
 			if (dac_level && dac != GPIO_NONE)
 			{
 				gpio_set_level(dac, dac_level ? 1 : 0);

@@ -17,7 +17,7 @@
 #include "esp_log.h"
 
 #define TAG "hls"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 #define HLS_URL_MAX 1024 // signed CDN URLs (CloudFront Policy/Signature/Key-Pair-Id) exceed 640 B
 #define HLS_TAIL_BYTES 8192 // playlists larger than HLS_TAIL_MIN are refreshed with a Range request for their last bytes
 #define HLS_TAIL_MIN 12000

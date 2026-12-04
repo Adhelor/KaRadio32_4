@@ -22,7 +22,7 @@
 
 #include "MerusAudio.h" // Provides i2c read/write to audio amplifier
 #include "ma120x0.h"    // Register map and macros
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #define I2C_CHECK(a, str, ret)                                                 \
   if (!(a))                                                                    \

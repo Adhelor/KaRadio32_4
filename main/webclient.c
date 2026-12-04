@@ -2,7 +2,7 @@
  * Copyright 2016 karawin (http://www.karawin.fr)
  */
 #define TAG "Webclient"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #include "webclient.h"
 #include "webserver.h"
@@ -162,13 +162,13 @@ void ramSinit()
 		}
 	}
 	spiRamFifoDestroy();
-	ESP_LOGI(TAG, "Set Song buffer to %dk", getSPIRAMSIZE() / 1024);
+	ESP_LOGD(TAG, "Set Song buffer to %dk", getSPIRAMSIZE() / 1024);
 	if (!spiRamFifoInit())
 	{
 		vTaskDelay(pdMS_TO_TICKS(10));
 		ESP_LOGE(TAG, "SPIRAM fail for %dK", getSPIRAMSIZE() / 1024);
 		setSPIRAMSIZE(getSPIRAMSIZE() - 10240);
-		ESP_LOGI(TAG, "Set Song buffer to %dk", getSPIRAMSIZE() / 1024);
+		ESP_LOGD(TAG, "Set Song buffer to %dk", getSPIRAMSIZE() / 1024);
 		if (!spiRamFifoInit())
 		{
 			ESP_LOGE(TAG, "SPIRAM fail for %dK", getSPIRAMSIZE() / 1024);
@@ -1679,7 +1679,7 @@ static void hls_task(void *pv)
 		.on_meta = hls_on_meta,
 	};
 	job->result = hls_play(&hcfg, job->url);
-	ESP_LOGI(TAG, "hls task watermark: %d", (int)uxTaskGetStackHighWaterMark(NULL));
+	ESP_LOGD(TAG, "hls task watermark: %d", (int)uxTaskGetStackHighWaterMark(NULL));
 	xSemaphoreGive(job->done);
 	vTaskDelete(NULL);
 }
@@ -1788,7 +1788,7 @@ void clientTask(void *pvParams)
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
 // ESP_LOGI(TAG, "IP: %" PRIu32 "  ADDR:%s", dest.sin_addr.s_addr, inet_ntoa(*(struct in_addr *)(serverInfo->h_addr_list[0])));
 #else
-			ESP_LOGI(TAG, "IP: %x   ADDR:%s", dest.sin_addr.s_addr, inet_ntoa(*(struct in_addr *)(serverInfo->h_addr_list[0])));
+			ESP_LOGD(TAG, "IP: %x   ADDR:%s", dest.sin_addr.s_addr, inet_ntoa(*(struct in_addr *)(serverInfo->h_addr_list[0])));
 #endif
 			bytes_read = 0;
 			/*---Connect to server---*/
@@ -2067,7 +2067,7 @@ void clientTask(void *pvParams)
 			}
 			vTaskDelay(pdMS_TO_TICKS(10));
 			uxHighWaterMark = uxTaskGetStackHighWaterMark(NULL);
-			ESP_LOGI(TAG, "watermark : %x  %d", uxHighWaterMark, uxHighWaterMark);
+			ESP_LOGD(TAG, "watermark : %x  %d", uxHighWaterMark, uxHighWaterMark);
 		}
 	}
 }

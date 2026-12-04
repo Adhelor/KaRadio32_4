@@ -18,7 +18,7 @@
 // #include <stddef.h> /* for size_t */
 
 #define TAG "websocket"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 char strwMALLOC[] = {"inwmalloc fails for %d\n"};
 char strwMALLOC1[] = {"Websocket %s malloc fails\n"};

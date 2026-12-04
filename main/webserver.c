@@ -2,7 +2,7 @@
  * Copyright 2016 karawin (http://www.karawin.fr)
  */
 
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 #include <ctype.h>
 #include <limits.h>
 #include <stdlib.h>

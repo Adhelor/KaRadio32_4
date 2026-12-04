@@ -25,7 +25,7 @@
 #endif
 // #memchange 4864
 #define TAG "Servers"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 #define strsTELNET "Servers Telnet Socket fails %s errno: %d"
 #define strsWSOCK "WebServer Socket fails %s errno: %d"

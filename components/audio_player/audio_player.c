@@ -30,7 +30,7 @@
 extern uint8_t bta_av_co_get_current_codec_id(void);
 #endif
 #define TAG "audio_player"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 player_t *player = NULL;
 static player_t *player_instance = NULL;
@@ -261,7 +261,7 @@ int start_decoder_task(player_t *player)
 	}
 	else
 	{
-		ESP_LOGI(TAG, "Content type %d", player->media_stream->content_type);
+		ESP_LOGD(TAG, "Content type %d", player->media_stream->content_type);
 		switch (player->media_stream->content_type)
 		{
 		case AUDIO_MPEG:

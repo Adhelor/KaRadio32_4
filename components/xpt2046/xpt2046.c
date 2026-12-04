@@ -22,7 +22,7 @@
 #endif
 
 #define TAG "XPT2046"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 static uint8_t pressTrshld = 50; // Touch pressure threshold (0-255)
 static uint8_t CallPress = 0;

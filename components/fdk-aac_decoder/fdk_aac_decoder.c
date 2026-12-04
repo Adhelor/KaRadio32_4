@@ -26,7 +26,7 @@
 #include "driver/i2s.h"
 #include "spiram_fifo.h"
 #define TAG "Fdkaac_decoder"
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 
 /* small, its just a transfer bucket for the internal decoder buffer */
 static const uint32_t INPUT_BUFFER_SIZE = 1024;

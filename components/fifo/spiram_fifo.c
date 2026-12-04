@@ -10,8 +10,8 @@
  * Modification history:
  *     2015/06/02, v1.0 File created.
  *******************************************************************************/
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
- #include "esp_system.h"
+// #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+#include "esp_system.h"
 #include "string.h"
 #include <stdio.h>
 
