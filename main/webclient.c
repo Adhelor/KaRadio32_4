@@ -1922,8 +1922,8 @@ void clientTask(void *pvParams)
 					else
 					{
 						ESP_LOGW(TAG, "No data in recv. Errno = %d, error count: %d", errno, ++cnterror);
-						ESP_LOGW(TAG, "#DEBUG Free heap: %d", esp_get_free_heap_size());
-						ESP_LOGW(TAG, "#DEBUG Largest free block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+						// ESP_LOGW(TAG, "#DEBUG Free heap: %d", esp_get_free_heap_size());
+						// ESP_LOGW(TAG, "#DEBUG Largest free block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
 						vTaskDelay(pdMS_TO_TICKS(10));
 						if ((errno == 128) || (cnterror >= 10))
 							break;
