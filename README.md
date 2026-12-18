@@ -154,6 +154,13 @@ In the settings tab of the WebUI, there is a simple color scheme manager with a 
 In case of 320x240 (ILI9341 and ST7789V) some adjustments where made to reduce the amount of SPI transactions, the scroll function for ICY strings is now smoothly shifting whole text around with single pixel offset every 30ms, on time screen there is simple level meter for both chanels, all screens have upper status bar with current samplerate and bitrate with codec information (in case of variable bitrate there is VBR tag instead of value).
  > On aptX bitrate is not provided so `--k` is displayed instead (this is also displayed on all other codecs before real bitrate is calculated).
 
-## 15. FUTURE
+## 15. WebRadio
 
-There is a plan for battery powered build with simple OLED display and single encoder as a DIY BT speaker with built in WebRadio, so some more stuff will be tested and encoder UI will be simplyfied to new hardware.
+This build uses the same `webstation.txt` structure as the original Karawin project, so you can easily import your favorites. However, since this version supports AAC HLS and HTTPS streams, you can also add many links that were not supported in the original build.
+
+> A great search engine for finding radio streams is available at [fmstream.org](https://fmstream.org).
+
+## 16. FUTURE
+
+There is a plan for a battery-powered build featuring a simple OLED display and a single encoder, designed as a DIY Bluetooth speaker with built-in WebRadio. Further hardware testing is planned, and the encoder UI will be simplified to suit this setup.
+
