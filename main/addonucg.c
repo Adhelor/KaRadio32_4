@@ -1315,6 +1315,45 @@ void drawVolumeUcg(uint8_t mTscreen)
 	}
 }
 
+void drawMenuUcg(uint8_t mTscreen, uint8_t selection, bool adjustBrightness, int brightness)
+{
+	static const char *items[] = {"Brightness", "Sleep"
+#if CONFIG_IDF_TARGET_ESP32 && CONFIG_BT_SPEAKER_MODE
+								  ,
+								  "Mode"
+#endif
+	};
+	char value[8];
+	const uint8_t item_count = sizeof(items) / sizeof(items[0]);
+
+	(void)mTscreen;
+	ucg_SetColor(&ucg, 0, CBLACK);
+	ucg_DrawBox(&ucg, 0, HHeader, x, yy - HHeader);
+	ucg_SetColor(&ucg, 0, CBODY);
+
+	if (adjustBrightness)
+	{
+		snprintf(value, sizeof(value), "%d%%", brightness);
+		drawTTitleUcg("Brightness");
+		setfont(large);
+		ucg_DrawString(&ucg, (x / 2) - (ucg_GetStrWidth(&ucg, value) / 2), yy / 2, 0, value);
+		return;
+	}
+
+	drawTTitleUcg("Menu");
+	setfont(middle);
+	for (uint8_t i = 0; i < item_count; i++)
+	{
+		char line[20];
+		snprintf(line, sizeof(line), "%s %s", i == selection ? ">" : " ", items[i]);
+		int16_t text_x = (x / 2) - (ucg_GetStrWidth(&ucg, line) / 2);
+		uint16_t text_y = HHeader + ((yy - HHeader) * (i + 1)) / (item_count + 1);
+		if (text_x < 0)
+			text_x = 0;
+		ucg_DrawString(&ucg, text_x, text_y, 0, line);
+	}
+}
+
 static void drawInfo(unsigned timein)
 {
 	static unsigned inInfo;

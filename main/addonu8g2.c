@@ -490,6 +490,37 @@ void drawVolumeU8g2(uint8_t mTscreen)
 	} while (u8g2_NextPage(&u8g2));
 }
 
+void drawMenuU8g2(uint8_t mTscreen, uint8_t selection, bool adjustBrightness, int brightness)
+{
+	static const char *items[] = {"Brightness", "Sleep"
+#if CONFIG_IDF_TARGET_ESP32 && CONFIG_BT_SPEAKER_MODE
+								  ,
+								  "Mode"
+#endif
+	};
+	char line[20];
+	const uint8_t item_count = sizeof(items) / sizeof(items[0]);
+
+	(void)mTscreen;
+	if (selection >= item_count)
+		selection = 0;
+	if (adjustBrightness)
+		snprintf(line, sizeof(line), "%d%%", brightness);
+	else
+		snprintf(line, sizeof(line), "%s", items[selection]);
+
+	u8g2_ClearBuffer(&u8g2);
+	u8g2_FirstPage(&u8g2);
+	do
+	{
+		drawTTitleU8g2(adjustBrightness ? "Brightness" : "Menu");
+		setfont8(middle);
+		uint16_t text_x = (x / 2) - (u8g2_GetUTF8Width(&u8g2, line) / 2);
+		u8g2_DrawUTF8(&u8g2, text_x, (yy / 2) + (getFontLineSpacing() / 2), line);
+		vTaskDelay(pdMS_TO_TICKS(10));
+	} while (u8g2_NextPage(&u8g2));
+}
+
 void drawTimeU8g2(uint8_t mTscreen, unsigned timein)
 {
 	char strdate[46];

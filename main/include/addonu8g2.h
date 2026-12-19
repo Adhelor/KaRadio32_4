@@ -30,6 +30,7 @@ void drawTTitleU8g2(char* ttitle);
 void drawNumberU8g2(uint8_t mTscreen,char* irStr);
 void drawStationU8g2(uint8_t mTscreen,char* snum,char* ddot);
 void drawVolumeU8g2(uint8_t mTscreen);
+void drawMenuU8g2(uint8_t mTscreen, uint8_t selection, bool adjustBrightness, int brightness);
 void drawTimeU8g2(uint8_t mTscreen,unsigned timein);
 void lcd_initU8g2(uint8_t* lcd_type);
 void setVolumeU8g2(uint16_t vol);

@@ -53,6 +53,8 @@ typedef gpio_mode_t pinMode_t;
 #define HIGH 1
 #define FASTMOVETRESHOLD 4 // Threshold for detecting fast encoder movement
 #define MAXFASTCYCLES 4    // Threshold for counting fast cycles
+#define FAST_ACTION_REBOUND_GUARD_TICKS 15
+#define FAST_ACTION_IDLE_CYCLES_REQUIRED 3
 #define digitalRead(x) gpio_get_level((gpio_num_t)x)
 #ifndef __have__ClickButton_h__
 typedef enum Button_e
@@ -80,6 +82,10 @@ typedef struct
   bool doubleClickEnabled;
   bool buttonHeldEnabled;
   int8_t previousSign;
+  int16_t rawValue;
+  int8_t fastActionDirection;
+  uint8_t fastActionReboundGuard;
+  uint8_t volumeIdleCyclesRemaining;
   uint16_t keyDownTicks;
   uint16_t doubleClickTicks;
   uint16_t buttonHoldTime;      // Time button was Held wihhout encoder movement
@@ -163,6 +169,8 @@ typedef gpio_mode_t pinMode_t;
   void service(Encoder_t *enc); 
   int16_t getValue(Encoder_t *enc);
   Button getButton(Encoder_t *enc);
+  void resetEncoderButton(Encoder_t *enc);
+  int8_t encoderConsumeFastAction(Encoder_t *enc);
   bool getPinState(Encoder_t *enc);
   bool getpinsActive(Encoder_t *enc);
   

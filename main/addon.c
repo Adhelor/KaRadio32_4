@@ -120,10 +120,21 @@ typedef enum typeScreen
 	sdisplay,
 	sprogress,
 	stime,
+	smenu,
+	sbrightness,
 	snull
 } typeScreen;
 static typeScreen stateScreen = snull;
 static typeScreen defaultStateScreen = smain;
+static typeScreen menuReturnScreen = smain;
+static TickType_t menuLastActivity = 0;
+static uint8_t menuSelection = 0;
+static bool menuActive = false;
+static bool menuAdjustBrightness = false;
+static bool menuWaitForLongPressRelease = false;
+static bool menuButtonPressed = false;
+static typeScreen heldRotateScreen = snull;
+static Encoder_t *heldRotateEncoder = NULL;
 // state of the transient screen
 static uint8_t mTscreen = MTNEW; // 0 dont display, 1 display full, 2 display variable part
 
@@ -340,24 +351,31 @@ void *getEncoder(int num)
  * - second call restores stored volume
  * This does not persist volume to NVS; it only updates runtime volume via setVolumei().
  */
+static int16_t mutedVolume = -1;
+
+void muteClearOnVolumeIncrease(void)
+{
+	if (getIvol() == 0)
+		mutedVolume = -1;
+}
+
 void mute(void)
 {
-	static int16_t prev_vol = -1;
 	int16_t cur = getIvol();
 
-	if (cur != 0 && prev_vol == -1)
+	if (cur != 0 && mutedVolume == -1)
 	{
-		prev_vol = cur;
+		mutedVolume = cur;
 		setVolumei(0);
-		kprintf("##MUTE: muted (prev %d)##\r\n", prev_vol);
-		ESP_LOGD(TAG, "Muted (prev %d)", prev_vol);
+		kprintf("##MUTE: muted (prev %d)##\r\n", mutedVolume);
+		ESP_LOGD(TAG, "Muted (prev %d)", mutedVolume);
 	}
-	else if (cur == 0 && prev_vol != -1)
+	else if (cur == 0 && mutedVolume != -1)
 	{
-		setVolumei(prev_vol);
-		kprintf("##MUTE: restored %d##\r\n", prev_vol);
-		ESP_LOGD(TAG, "Mute restore %d", prev_vol);
-		prev_vol = -1;
+		setVolumei(mutedVolume);
+		kprintf("##MUTE: restored %d##\r\n", mutedVolume);
+		ESP_LOGD(TAG, "Mute restore %d", mutedVolume);
+		mutedVolume = -1;
 	}
 	else
 	{
@@ -371,9 +389,9 @@ void mute(void)
 		}
 		else
 		{
-			prev_vol = cur;
+			mutedVolume = cur;
 			setVolumei(0);
-			kprintf("##MUTE: muted (prev %d)##\r\n", prev_vol);
+			kprintf("##MUTE: muted (prev %d)##\r\n", mutedVolume);
 		}
 	}
 }
@@ -632,6 +650,11 @@ bool isTimeScreenActive(void)
 void Screen(typeScreen st)
 {
 	bool screen_changed = stateScreen != st;
+	if (screen_changed && st != heldRotateScreen)
+	{
+		heldRotateScreen = snull;
+		heldRotateEncoder = NULL;
+	}
 	if (screen_changed)
 	{
 		mTscreen = MTNEW;
@@ -684,6 +707,12 @@ void Screen(typeScreen st)
 				snprintf(transition_header, sizeof(transition_header), "%02d-%02d-%04d",
 						 dt->tm_mon + 1, dt->tm_mday, dt->tm_year + 1900);
 			time_header = UCG_HEADER_DATE;
+			break;
+		case smenu:
+			strcpy(transition_header, "Menu");
+			break;
+		case sbrightness:
+			strcpy(transition_header, "Brightness");
 			break;
 		default:
 			transition_header[0] = 0;
@@ -856,6 +885,34 @@ void drawTime()
 #endif
 }
 
+static void drawMenu()
+{
+	if (lcd_type == LCD_NONE)
+		return;
+#if CONFIG_DISPLAY_TYPE_COLOR || CONFIG_DISPLAY_TYPE_ALL
+	if (isColor)
+		drawMenuUcg(mTscreen, menuSelection, false, getBlv());
+#endif
+#if CONFIG_DISPLAY_TYPE_MONO || CONFIG_DISPLAY_TYPE_ALL
+	if (!isColor)
+		drawMenuU8g2(mTscreen, menuSelection, false, getBlv());
+#endif
+}
+
+static void drawBrightness()
+{
+	if (lcd_type == LCD_NONE)
+		return;
+#if CONFIG_DISPLAY_TYPE_COLOR || CONFIG_DISPLAY_TYPE_ALL
+	if (isColor)
+		drawMenuUcg(mTscreen, 0, true, getBlv());
+#endif
+#if CONFIG_DISPLAY_TYPE_MONO || CONFIG_DISPLAY_TYPE_ALL
+	if (!isColor)
+		drawMenuU8g2(mTscreen, 0, true, getBlv());
+#endif
+}
+
 ////////////////////
 // Display a screen on the lcd
 void drawScreen()
@@ -877,6 +934,12 @@ void drawScreen()
 			break;
 		case stime:
 			drawTime();
+			break;
+		case smenu:
+			drawMenu();
+			break;
+		case sbrightness:
+			drawBrightness();
 			break;
 		case snumber:
 			drawNumber();
@@ -1059,14 +1122,7 @@ static void evtScreen(typelcmd value)
 	event_lcd_t evt;
 	evt.lcmd = escreen;
 	ESP_LOGD("ADDON_evtScreen", "evtScreen value: %d", value);
-	if (_isRadio)
-		evt.lline = (char *)((uint32_t)value);
-#if CONFIG_BT_SPEAKER_MODE
-	else
-	{
-		// evt.lline = (char *)((uint32_t)value);
-	}
-#endif
+	evt.lline = (char *)((uint32_t)value);
 	if (lcd_type != LCD_NONE)
 		xQueueSend(event_lcd, &evt, 0);
 }
@@ -1489,7 +1545,101 @@ void setRelblv(int8_t delta)
 	option_set_lcd_blv(nb);
 	setBlv(nb);
 	kprintf("##LCD blv is %d#\r\n", nb);
+	evtScreen(sbrightness);
 }
+
+static void setEncoderVolume(Encoder_t *enc, int16_t delta)
+{
+	if (delta == 0)
+		return;
+	int8_t fastDirection = encoderConsumeFastAction(enc);
+	if (fastDirection != 0)
+	{
+		bool shouldBeMuted = fastDirection < 0;
+		if ((getIvol() == 0) != shouldBeMuted)
+			mute();
+		return;
+	}
+	setRelVolume(delta);
+}
+
+static bool hasSingleEncoder()
+{
+	return (isEncoder0 ^ isEncoder1) && !isEsplay;
+}
+
+static uint8_t menuItemCount()
+{
+#if CONFIG_IDF_TARGET_ESP32 && CONFIG_BT_SPEAKER_MODE
+	return 3;
+#else
+	return 2;
+#endif
+}
+
+static void menuActivity()
+{
+	menuLastActivity = xTaskGetTickCount();
+}
+
+static void openEncoderMenu()
+{
+	menuActive = true;
+	menuAdjustBrightness = false;
+	menuWaitForLongPressRelease = true;
+	menuButtonPressed = false;
+	menuSelection = 0;
+	menuReturnScreen = (stateScreen == stime || stateScreen == smain) ? stateScreen : defaultStateScreen;
+	menuActivity();
+	evtScreen(smenu);
+}
+
+static void closeEncoderMenu()
+{
+	menuActive = false;
+	menuAdjustBrightness = false;
+	menuWaitForLongPressRelease = false;
+	menuButtonPressed = false;
+	heldRotateScreen = snull;
+	heldRotateEncoder = NULL;
+	evtScreen(menuReturnScreen);
+}
+
+static void confirmEncoderMenu(Encoder_t *enc)
+{
+	menuActivity();
+	if (menuSelection == 0)
+	{
+		menuAdjustBrightness = true;
+		heldRotateScreen = sbrightness;
+		heldRotateEncoder = enc;
+		evtScreen(sbrightness);
+		return;
+	}
+	if (menuSelection == 1)
+	{
+		deepSleepStart();
+		return;
+	}
+#if CONFIG_IDF_TARGET_ESP32 && CONFIG_BT_SPEAKER_MODE
+	if (menuSelection == 2)
+		radioToggle(true);
+#endif
+}
+
+static void moveEncoderMenu(int16_t value)
+{
+	menuActivity();
+	if (menuAdjustBrightness)
+	{
+		setRelblv(value);
+		return;
+	}
+	else
+		menuSelection = (menuSelection + (value > 0 ? 1 : menuItemCount() - 1)) % menuItemCount();
+	evtScreen(smenu);
+}
+
 //-----------------------
 // Compute the encoder
 //----------------------
@@ -1497,9 +1647,51 @@ void encoderCompute(Encoder_t *enc, bool role)
 {
 	Button newButton = getButton(enc);
 
+	if (menuActive)
+	{
+		bool buttonPressed = getPinState(enc) == getpinsActive(enc);
+
+		if (menuWaitForLongPressRelease)
+		{
+			menuActivity();
+			if (!buttonPressed)
+			{
+				menuWaitForLongPressRelease = false;
+				resetEncoderButton(enc);
+			}
+			return;
+		}
+
+		if (buttonPressed)
+		{
+			menuActivity();
+			menuButtonPressed = true;
+			return;
+		}
+
+		if (menuButtonPressed)
+		{
+			menuButtonPressed = false;
+			resetEncoderButton(enc);
+			confirmEncoderMenu(enc);
+			return;
+		}
+
+		if (newButton != Open)
+		{
+			resetEncoderButton(enc);
+			return;
+		}
+	}
+
 	// Handle encoder button actions
 	if (newButton != Open)
 	{
+		if (!menuActive && heldRotateScreen == snull && newButton == Held_Long && hasSingleEncoder() && lcd_type != LCD_NONE)
+		{
+			openEncoderMenu();
+			return;
+		}
 		if (newButton == Clicked)
 		{
 			if (customKeyAssignActive())
@@ -1511,7 +1703,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 		{
 			toggletime();
 		}
-		if ((newButton == Held_Long))
+		if ((newButton == Held_Long) && heldRotateScreen == snull)
 		{
 			cycleDuration = 100; // fast blinking
 			onRatio = 50;
@@ -1600,8 +1792,23 @@ void encoderCompute(Encoder_t *enc, bool role)
 		int16_t newValue = getValue(enc);
 		if (newValue != 0) // no need to process if encoder was not moved
 		{
+			if (menuActive)
+			{
+				moveEncoderMenu(newValue);
+				enc->ReadCycleCount = 0;
+				return;
+			}
 			if (enc->button == Held)
 				enc->keyDownTicks = 0;					  // reset long press detection counter (single encoder secondary function )
+			bool heldRotate = newButton == Held || getPinState(enc) == getpinsActive(enc);
+			typeScreen secondaryScreen = role ? sstation : svolume;
+			if (isEncoder0 && isEncoder1 && enc == encoder0 && bl_gpio != GPIO_NONE)
+				secondaryScreen = sbrightness;
+			if (heldRotate && heldRotateScreen == snull)
+			{
+				heldRotateScreen = secondaryScreen;
+				heldRotateEncoder = enc;
+			}
 			if ((isEncoder0 ^ isEncoder1) && (!isEsplay)) // one encoder and not esplay
 			{
 				if (role)
@@ -1610,7 +1817,16 @@ void encoderCompute(Encoder_t *enc, bool role)
 					estate = svolume;
 			}
 			// held and rotate logic - secondary function
-			if (((newButton == Held) || (getPinState(enc) == getpinsActive(enc))))
+			if (heldRotateScreen == secondaryScreen && heldRotateEncoder == enc)
+			{
+				if (secondaryScreen == sstation)
+					evtStation(newValue);
+				else if (secondaryScreen == svolume)
+					setEncoderVolume(enc, newValue);
+				else
+					setRelblv(newValue);
+			}
+			else if (heldRotate)
 			{
 				// If two encoders are present and this is the volume encoder (encoder0),
 				// and a backlight GPIO is configured, use held+rotate to control LCD backlight
@@ -1624,13 +1840,13 @@ void encoderCompute(Encoder_t *enc, bool role)
 					else
 					{
 						if (stateScreen != (role ? sstation : svolume))
-							role ? evtStation(newValue) : setRelVolume(newValue);
+							role ? evtStation(newValue) : setEncoderVolume(enc, newValue);
 					}
 				}
 				else
 				{
 					if (stateScreen != (role ? sstation : svolume))
-						role ? evtStation(newValue) : setRelVolume(newValue);
+						role ? evtStation(newValue) : setEncoderVolume(enc, newValue);
 				}
 			}
 			else // if not Held - main ecnoder function
@@ -1638,7 +1854,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 				if ((stateScreen != estate) && (newValue != 0))
 				{
 					if (role)
-						setRelVolume(newValue);
+						setEncoderVolume(enc, newValue);
 					else
 						evtStation(newValue);
 				}
@@ -1647,7 +1863,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 					if (role)
 						evtStation(newValue);
 					else
-						setRelVolume(newValue);
+						setEncoderVolume(enc, newValue);
 				}
 			}
 		} // encoder was moved
@@ -1655,9 +1871,31 @@ void encoderCompute(Encoder_t *enc, bool role)
 	} // end of PCNT read cycle
 #else
 	int16_t newValue = -getValue(enc);
+	if (menuActive && newValue != 0)
+	{
+		moveEncoderMenu(newValue);
+		return;
+	}
 	if (newValue != 0)
 		ESP_LOGD(TAG, "encoder value: %d, stateScreen: %d", newValue, stateScreen);
-	if ((newButton == Held) && (getPinState(enc) == getpinsActive(enc)))
+	bool heldRotate = (newButton == Held) && (getPinState(enc) == getpinsActive(enc));
+	typeScreen secondaryScreen = role ? sstation : svolume;
+	if (isEncoder0 && isEncoder1 && enc == encoder0 && bl_gpio != GPIO_NONE)
+		secondaryScreen = sbrightness;
+	if (newValue != 0 &&
+		(heldRotate || (heldRotateScreen == secondaryScreen && heldRotateEncoder == enc)))
+	{
+		heldRotateScreen = secondaryScreen;
+		heldRotateEncoder = enc;
+		if (secondaryScreen == sstation)
+			evtStation(newValue);
+		else if (secondaryScreen == svolume)
+			setEncoderVolume(enc, newValue);
+		else
+			setRelblv(newValue);
+		return;
+	}
+	if (heldRotate)
 	{
 		// Two-encoder case: held+rotate on volume encoder adjusts backlight if backlight GPIO configured
 		if ((enc == encoder0) && isEncoder0 && isEncoder1)
@@ -1668,14 +1906,14 @@ void encoderCompute(Encoder_t *enc, bool role)
 			}
 			else
 			{
-				if (stateScreen != (role ? sstation : svolume))
-					role ? evtStation(newValue) : setRelVolume(newValue);
+				if (newValue != 0 && stateScreen != (role ? sstation : svolume))
+					role ? evtStation(newValue) : setEncoderVolume(enc, newValue);
 			}
 		}
 		else
 		{
 			if (stateScreen != (role ? sstation : svolume))
-				role ? evtStation(newValue) : setRelVolume(newValue);
+				role ? evtStation(newValue) : setEncoderVolume(enc, newValue);
 		}
 	}
 	else
@@ -1693,7 +1931,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 		if ((stateScreen != estate) && (newValue != 0))
 		{
 			if (role)
-				setRelVolume(newValue);
+				setEncoderVolume(enc, newValue);
 			else
 				evtStation(newValue);
 		}
@@ -1702,7 +1940,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 			if (role)
 				evtStation(newValue);
 			else
-				setRelVolume(newValue);
+				setEncoderVolume(enc, newValue);
 		}
 	}
 
@@ -1903,7 +2141,7 @@ void initButtonDevices()
 	gpio_num_t encbtn1;
 	bool abtn0, abtn1;
 	gpio_get_encoders(&enca0, &encb0, &encbtn0, &enca1, &encb1, &encbtn1);
-	if (enca1 == GPIO_NONE)
+	if ((enca1 == GPIO_NONE))
 		isEncoder1 = false; // no encoder
 	else
 #if USE_PCNT_ENCODER
@@ -2660,6 +2898,9 @@ void task_addon(void *pvParams)
 			}
 		}
 
+		if (menuActive && (TickType_t)(xTaskGetTickCount() - menuLastActivity) >= pdMS_TO_TICKS(2000))
+			closeEncoderMenu();
+
 		if (timerScreen >= 3) //  sec timeout transient screen
 		{
 			adcBatLoop(); // every 3 sec, check battery
@@ -2669,7 +2910,7 @@ void task_addon(void *pvParams)
 			if (!_isRadio)
 			{
 				// If current screen is not smain or stime, allow timer to switch back
-				if (stateScreen != smain && stateScreen != stime && stateScreen != snull)
+				if (stateScreen != smain && stateScreen != stime && stateScreen != snull && stateScreen != smenu)
 				{
 					evtScreen(defaultStateScreen);
 				}
@@ -2678,7 +2919,7 @@ void task_addon(void *pvParams)
 			else
 			{
 				// Original radio mode logic
-				if ((stateScreen != defaultStateScreen) && (stateScreen != snull))
+				if ((stateScreen != defaultStateScreen) && (stateScreen != snull) && (stateScreen != smenu))
 				{
 					// Play the changed station on return to main screen
 					if (strlen(irStr) > 0)

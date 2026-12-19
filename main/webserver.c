@@ -332,6 +332,8 @@ uint16_t getVolume()
 void setRelVolume(int8_t delta)
 {
 	int16_t newVol = getIvol() + delta;
+	if (delta > 0)
+		muteClearOnVolumeIncrease();
 
 	if (newVol < 0)
 		newVol = 0;

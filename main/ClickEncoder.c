@@ -57,6 +57,7 @@ static inline gpio_pulldown_t get_encoder_pulldown(uint8_t encoder_id)
 #if USE_PCNT_ENCODER
 #include "driver/pcnt.h"
 #include "driver/periph_ctrl.h"
+#define FAST_ACTION_THRESHOLD 16
 int16_t pcnt_value = 0; // PCNT value
 // static uint8_t accumulatedDelta = 0; // Accumulated delta for fast movements
 int8_t currentSign = 0;
@@ -155,6 +156,10 @@ Encoder_t *ClickEncoderInit(int8_t A, int8_t B, int8_t BTN, bool initHalfStep, u
   enc->keyDownTicks = 0;
   enc->doubleClickTicks = 0;
   enc->lastButtonCheck = 0;
+  enc->rawValue = 0;
+  enc->fastActionDirection = 0;
+  enc->fastActionReboundGuard = 0;
+  enc->volumeIdleCyclesRemaining = 0;
   enc->OpenStateCounter = 0;
   enc->wasPressed = false;
   enc->wasreleased = false;
@@ -175,6 +180,33 @@ int16_t getValue(Encoder_t *enc)
   bool pinRead = getPinState(enc);
   pcnt_get_counter_value(enc->pcnt_unit, &pcnt_value);
   pcnt_counter_clear(enc->pcnt_unit);
+  enc->rawValue = pcnt_value;
+
+  if (enc->volumeIdleCyclesRemaining > 0)
+  {
+    enc->rawValue = 0;
+    enc->delta = 0;
+    if (pcnt_value == 0)
+      enc->volumeIdleCyclesRemaining--;
+    else
+      enc->volumeIdleCyclesRemaining = FAST_ACTION_IDLE_CYCLES_REQUIRED;
+    return 0;
+  }
+
+  if (pcnt_value != 0 && enc->fastActionReboundGuard > 0 &&
+      abs(pcnt_value) == 1 &&
+      ((pcnt_value > 0) ? 1 : -1) == -enc->fastActionDirection)
+  {
+    enc->rawValue = 0;
+    enc->delta = 0;
+    return 0;
+  }
+
+  if (abs(pcnt_value) >= FAST_ACTION_THRESHOLD)
+  {
+    enc->fastActionDirection = pcnt_value > 0 ? 1 : -1;
+    enc->fastActionReboundGuard = FAST_ACTION_REBOUND_GUARD_TICKS;
+  }
 
   if (pcnt_value != 0)
   {
@@ -202,8 +234,7 @@ int16_t getValue(Encoder_t *enc)
         
         if (pinRead == enc->pinsActive && !enc->isRotAndPress)
         {
-          enc->delta = 0;
-          return 0; 
+          enc->isRotAndPress = true;
         }
       }
     }
@@ -359,6 +390,8 @@ IRAM_ATTR void service(Encoder_t *enc)
         enc->button = Clicked;
       }
     }
+    if (enc->fastActionReboundGuard > 0)
+      enc->fastActionReboundGuard--;
     if (enc->debounceDelay > 0)
     {
       enc->debounceDelay--;    
@@ -676,4 +709,51 @@ bool getPinState(Encoder_t *enc)
     pinState = digitalRead(enc->pinBTN);
   }
   return pinState;
+}
+
+void resetEncoderButton(Encoder_t *enc)
+{
+  if (enc == NULL)
+    return;
+
+  noInterrupts();
+  enc->button = Open;
+  enc->keyDownTicks = 0;
+  enc->doubleClickTicks = 0;
+  enc->delta = 0;
+#if USE_PCNT_ENCODER
+  enc->buttonHoldTime = 0;
+  enc->OpenStateCounter = 0;
+  enc->wasPressed = false;
+  enc->wasreleased = true;
+  enc->fastCycles = 1;
+  enc->previousSign = 0;
+  enc->rawValue = 0;
+  enc->fastActionDirection = 0;
+  enc->fastActionReboundGuard = 0;
+  enc->volumeIdleCyclesRemaining = 0;
+  enc->ReadCycleCount = 0;
+  enc->isRotAndPress = false;
+  pcnt_counter_clear(enc->pcnt_unit);
+#else
+  enc->acceleration = 0;
+#endif
+  interrupts();
+}
+
+int8_t encoderConsumeFastAction(Encoder_t *enc)
+{
+#if USE_PCNT_ENCODER
+  if (enc == NULL)
+    return 0;
+  if (abs(enc->rawValue) < FAST_ACTION_THRESHOLD)
+    return 0;
+  int8_t direction = enc->rawValue > 0 ? 1 : -1;
+  enc->rawValue = 0;
+  enc->volumeIdleCyclesRemaining = FAST_ACTION_IDLE_CYCLES_REQUIRED;
+  return direction;
+#else
+  (void)enc;
+  return 0;
+#endif
 }

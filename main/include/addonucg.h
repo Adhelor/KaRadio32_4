@@ -36,6 +36,7 @@ void drawNumberUcg(uint8_t mTscreen,char* irStr);
 void drawStationUcg(uint8_t mTscreen,char* snum,char* ddot);
 //void drawVolumeUcg(uint8_t mTscreen,char* aVolume);
 void drawVolumeUcg(uint8_t mTscreen);
+void drawMenuUcg(uint8_t mTscreen, uint8_t selection, bool adjustBrightness, int brightness);
 void prepareScreenTransitionUcg(const char *title, uint8_t header_kind, unsigned timein);
 void finishScreenTransitionUcg(void);
 void drawTimeUcg(uint8_t mTscreen,unsigned timein);

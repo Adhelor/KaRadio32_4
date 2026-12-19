@@ -193,6 +193,7 @@ bool isTimeScreenActive(void);
 
 /* Toggle mute: temporarily set volume to 0 and restore previous volume on next call */
 void mute(void);
+void muteClearOnVolumeIncrease(void);
 
 // IR diagnostics
 uint32_t ir_get_event_count(void);
