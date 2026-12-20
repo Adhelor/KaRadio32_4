@@ -1,33 +1,38 @@
-This repository contains KaRadio32_4_1, a standalone fork based on the original [KaRadio32_4](https://github.com/karawin/KaRadio32_4).
+This repository contains the `_V2` branch of [Adhelor/KaRadio32_4](https://github.com/Adhelor/KaRadio32_4), a standalone fork based on the original [KaRadio32_4](https://github.com/karawin/KaRadio32_4).
 
 The minimum supported ESP32 chip revision is 3.0. VS1053 support is retained but is not tested in the author's current build.
 
 # License and Project Attribution
 
-The original KaRadio32 code is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later). Unless explicitly stated otherwise, the modified code and additions in this repository are distributed under the same license.
+The KaRadio32_4 upstream `main/app_main3.h` and `main/app_main4.h` identify the KaRadio32 source as GNU GPL version 3 or later. KaRadio32_4 does not provide a root LICENSE, so the complete GPL-3.0-or-later text is included here as the repository-level `LICENSE`.
 
-This also applies to new project files and to the PCNT encoder implementation added by this fork. The XPT2046 and MerusAudio components are original KaRadio32_4 components by karawin and retain the project license.
+New project files and the PCNT encoder implementation are part of this KaRadio32 project. XPT2046 and MerusAudio are original KaRadio32_4 components by karawin. Vendored files and components with explicit independent licenses retain those licenses.
 
 Original copyright notices, license texts and attribution information have been retained in the source files wherever present. Third-party libraries and components remain subject to their respective licenses.
 
 The `components/bt` directory is based on the ESP-IDF 4.4.8 Bluetooth component. It is retained broadly intact, including subsystems not used by a given build, and remains under Apache License 2.0 and the licenses of its vendored subcomponents. Project-specific Bluetooth adaptations do not change the license of the retained ESP-IDF code.
 
-The LDAC and aptX external components most likely originate from the `v4.4-a2dp-sink-codecs` ESP-IDF fork at `https://github.com/cfint/esp-idf/tree/v4.4-a2dp-sink-codecs/components/bt/host/bluedroid/external`, which was based on an earlier ESP-IDF 4.4 revision. The bundled `libfreeaptx` is binary-compatible with that source, and the `libldacdec` README is the same. Local decoder changes are limited mainly to logging and forwarding stream parameters. Parts of the multi-codec A2DP sink integration were also based on `https://github.com/WillyBilly06/ESP32-A2DP-SINK-WITH-CODECS-UPDATED/tree/PSRAM-only/esp-idf/components/bt/host/bluedroid/external`; the resulting code required project-specific adaptation to ESP-IDF 4.4.8. Original attribution and license notices are retained wherever available.
+The LDAC and aptX external components originate from the `v4.4-a2dp-sink-codecs` ESP-IDF fork at `https://github.com/cfint/esp-idf/tree/v4.4-a2dp-sink-codecs/components/bt/host/bluedroid/external`, which was based on an earlier ESP-IDF 4.4 revision. The bundled `libfreeaptx` is binary-compatible with that source, and the `libldacdec` local decoder changes are limited mainly to logging and forwarding stream parameters. Parts of the multi-codec A2DP sink integration were also based on `https://github.com/WillyBilly06/ESP32-A2DP-SINK-WITH-CODECS-UPDATED/tree/PSRAM-only/esp-idf/components/bt/host/bluedroid/external`; the resulting code required project-specific adaptation to ESP-IDF 4.4.8. Neither the cfint external-codecs directory nor this fork contains additional copyright or license notices for `libfreeaptx` or `libldacdec`, so no more specific license is asserted here.
 
 Notable third-party licenses include:
 
 - ESP-IDF and ESP Bluetooth code: Apache-2.0;
 - libmad and wolfSSL: GPL-2.0-or-later, with wolfSSL also available commercially;
 - U8g2 and Ucglib: BSD-2-Clause for library code, with separate terms for bundled fonts and assets;
-- InconsolataLGC is used by the Ucglib display and exported as Ucglib-compatible raster arrays;
-- `ucg_font_stream`, used for audio codec and stream information, uses digits and `k`, `V`, `B`, and `R` from "Blogger Sans Light", copyright 2014 Sergiy S. Tkachenko / 4th february. Blogger Sans is licensed under CC BY-ND 3.0. Audio-codec identifier glyphs were drawn for this project for a consistent appearance, using a found SVG shape as visual inspiration;
+- the inherited NTP/timezone code originating from Richard A Burton is under the MIT License, reproduced in `license.txt`;
+- InconsolataLGC is used by the Ucglib display and exported as Ucglib-compatible raster arrays. Its license is the [SIL Open Font License](https://openfontlicense.org/), and the font is available from [1001fonts](https://www.1001fonts.com/);
+- `ucg_font_stream`, used for audio codec and stream information, uses digits and `k`, `V`, `B`, and `R` from "Blogger Sans Light", copyright 2014 Sergiy S. Tkachenko / 4th february. Blogger Sans is licensed under [CC BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/) and is available from [1001fonts](https://www.1001fonts.com/). Audio-codec identifier glyphs were drawn for this project for a consistent appearance, using a found SVG shape as visual inspiration;
 - FDK AAC: Fraunhofer FDK AAC Software License, including its patent disclaimer;
 - NimBLE and TinyCrypt: licenses included under `components/bt/host/nimble/`;
-- bundled fonts, icons and web assets: their respective source notices and terms.
+- `webpage/index.html` and its build flow are inherited from KaRadio32_4 and were locally extended. Four embedded PNG icons marked as Icons8 are actively used for Previous, Play, Stop and Next; Play and Stop are reused for station playback, monitoring and instant play. The BT/WebRadio toggle is a project-created composition using the commonly recognized Bluetooth and Wi-Fi symbols; it is separate from the Icons8 assets;
+- `webpage/css-html-js-minify.py`, `generate.sh`, and `generate.bat` are inherited from KaRadio32_4. The minifier identifies version 1.2.2, author Juan Carlos, and declares GPLv3+/LGPLv3+ at [css-html-js-minify](https://github.com/juancarlospaco/css-html-js-minify);
+- bundled fonts and other web assets: their respective source notices and terms.
 
 For details, refer to the applicable copyright notices and license files included in the source tree.
 
-The repository-level GPL-3.0-or-later terms are intended to accompany the project source and generated firmware. A standalone GPL v3 text file at the repository root is still required for a complete source distribution.
+The KaRadio32 GPL-3.0-or-later terms are provided in the repository-level [LICENSE](LICENSE) file. Per-file and vendored-component notices apply to the separately licensed code identified by them.
+
+The inherited `See license.txt` references in the NTP/timezone code are backed by the MIT license text retained in `license.txt`, corresponding to the `rboot-sample` provenance of those routines.
 
 # KaRadio32 S3/BT – Changelog
 
@@ -99,6 +104,13 @@ For VS1053-based configurations, gain is not supported. In this case, positive o
 
 Additional CLI commands for mute and unmute have also been added.
 
+With the PCNT encoder driver, an exceptionally fast volume rotation can toggle mute:
+
+- fast rotation left mutes playback,
+- fast rotation right unmutes/restores it.
+
+Repeated pulses from the same motion are filtered until three empty PCNT readings are observed. A normal fast rotation still uses the encoder acceleration multiplier for volume control; mute/unmute is detected from the raw counter value only. The legacy ISR encoder keeps its previous behavior.
+
 ## 7. Operating modes (WebRadio / Bluetooth / Sleep)
 
 The project supports two primary operating modes: WebRadio and Bluetooth (A2DP sink), depending on the target hardware.
@@ -106,10 +118,7 @@ The project supports two primary operating modes: WebRadio and Bluetooth (A2DP s
 Bluetooth mode requires BT Classic with A2DP support, which is only available on the ESP32. It is not available on the ESP32-S3, as that chip only supports BLE and does not implement BT Classic. 
 > BT supports SBC, AAC, aptX-HD, and LDAC codecs. Simple pairing is not active, so a PIN code is mandatory (you can change it from the WebUI/console).
 
-- A long press on the main encoder switches between WebRadio and Bluetooth modes (if supported by the target hardware).  
-- The second encoder is used to control sleep (long press to enter sleep, press to wake).
-> Keep in mind that waking up via the encoder button and/or IR requires the pin to be within the RTC GPIO range.
-- Mode switching is also available via console commands, IR, or the WebUI.  
+- Mode switching is also available via an encoder, IR, or a console command.
 
 When Bluetooth mode is active:
 
@@ -129,15 +138,35 @@ An alternative legacy implementation based on interrupts (ISR) is still availabl
 
 Thresholds for fast rotation apply a multiplier (acceleration effect), while slow rotation is filtered to allow precise single-step adjustments.
 
+With exactly one encoder connected:
+
+- normal rotation controls the primary function, typically volume;
+- holding the button while rotating selects stations;
+- after the first `held + rotate` event, station selection remains latched while the station screen is visible, even after the encoder button is released;
+- a pause in rotation does not return the encoder to volume control and does not open the menu;
+- after the station screen times out, the selected station is activated and the encoder returns to its primary function.
+
+The two-encoder configuration also uses this latching rule: once held-and-rotate enters a secondary screen, rotation continues to control that screen until its timeout, independently of releasing the button. This applies to station selection, volume and backlight control according to the encoder assignment.
+
+Long-press actions with two encoders are assigned directly: mode toggle or deep sleep. With one encoder, a long press opens `Menu`. Rotation selects an action and a single click confirms it:
+
+- `Brightness` opens a dedicated brightness screen and temporarily assigns encoder rotation to display backlight control;
+- `Sleep` enters deep sleep when valid wake sources are configured;
+- `Mode` switches between WebRadio and Bluetooth mode and is shown only on ESP32 builds with Bluetooth support.
+
+The menu or brightness screen returns to the preceding main/time screen after two seconds without activity.
+
 ## 9. LED and display handling
 
 The status LED brightness can be adjusted in the range of 1–100%, although the response is not linear. ESP32S3 addressable LEDs on devboard are also supported (with color change possible).
 
-If two encoders are present and a GPIO is assigned for display backlight control, the brightness can be adjusted by holding and rotating the volume encoder.
+With two encoders and a GPIO assigned for display backlight control, brightness is adjusted by held-and-rotate on the volume encoder. With one encoder, it is selected through `Menu > Brightness`. Both paths use the dedicated brightness screen with latched encoder control.
 
 ## 10. OTA update
 
 The OTA mechanism has been rewritten, as this fork is not compatible with the original Karawin project due to differences in the partition table (and this is one of the reasons to make it standalone project).
+
+The local `main/ota.c` is a project implementation and no longer uses the upstream KaRadio32_4 Espressif ESP8266-only implementation. It is covered by the project's GPL-3.0-or-later license.
 
 OTA updates are now performed through the web interface, which allows selecting and uploading a binary file.
 
@@ -152,15 +181,21 @@ If you use the KaRadio Remote Control app, it will detect a newer version on the
 
 The sleep logic has been redesigned to match momentary switch behavior.
 
-Sleep can be triggered by a long press on the second (Volume) encoder.
-Wake-up is performed by any press on the same encoder.
+Wake-up is performed by a configured RTC-capable input.
+Timer-based wake-up is available through the persistent `sys.wake` setting described below.
 The encoder button must be connected to an RTC-capable pin.
+The IR wake pin, when used, must also be within the RTC GPIO range.
 
 Sleep can also be triggered via an IR remote or terminal command.
 
-The sleep timer from the WebUI/console triggers a disconnect from the webstream, which then can (in future) trigger deep sleep, based on no-activity detection. The wake timer will trigger an exit from deep sleep and/or a reconnect; however, its countdown is not delayed until either the disconnect or the deep sleep starts.
+The existing `cli.sleep` / `cli.wake` commands and WebUI timers provide legacy playback timer operations. Their deep-sleep wake behavior is not documented as verified. Persistent system timers are available independently:
 
-If the display does not support backlight control, it will remain powered during sleep.
+- `sys.sleept("x")` starts counting when playback is inactive and enters deep sleep after `x` minutes without terminal, web, encoder, button, joystick, touch or IR activity; `0` disables it. In WebRadio mode an active stream blocks the timer; in Bluetooth mode an active A2DP connection blocks it, while Wi-Fi disconnection has no effect. The timer is suspended in AP/configuration mode;
+- `sys.wake("x")` sets a persistent deep-sleep timer wake for `x` minutes; the timer is armed when deep sleep starts and remains active alongside configured wake inputs; `0` disables it.
+
+Both commands without an argument display their current configured values. The system wake timer starts when deep sleep is entered rather than when the command is configured.
+
+If the display does not support backlight control, it will (probably) remain powered during sleep.
 
 Backlight control depends on the display hardware. In modules with an exposed LED pin, where the backlight ground is shared with the controller ground, brightness must be controlled on the high side. This requires a driver stage (e.g., an NPN transistor controlling a P-MOSFET). Such a simple circuit also allows the display to be fully turned off when the ESP enters sleep mode.
 
@@ -178,9 +213,9 @@ In the settings tab of the WebUI, there is a simple color scheme manager with a 
 
 ## 14. DISPLAY
 
-In case of 320x240 (ILI9341 and ST7789V) some adjustments where made to reduce the amount of SPI transactions, the scroll function for ICY strings is now smoothly shifting whole text around with single pixel offset every 30ms, on time screen there is simple level meter for both chanels, all screens have upper status bar with current samplerate and bitrate with codec information (in case of variable bitrate there is VBR tag instead of value).
+For color displays using ILI9341 or supported ST7789 variants, the Ucglib ESP32 HAL batches repeated pixels and command/data sequences and uses reusable buffers; compared with the original KaRadio32_4 HAL, it avoids a separate SPI transaction for every command/data byte. The smooth-scroll glyphs are rendered first to bitmap lines and then transferred with the bitmap path. These HAL and glyph-rendering changes reduced SPI transaction count enough to make smooth scrolling and the time-screen level meter practical. On the main screen, bitmap-backed ICY text shifts by one pixel at a nominal 30 ms refresh interval. All screens have an upper status bar. The main and time screens additionally show codec information, sample rate and the bitrate measured during playback in that bar (for variable bitrate, a VBR tag is shown instead of a numeric value). The source-declared bitrate remains available in the WebUI. HLS carrying AAC is identified as AAC and does not use a separate HLS glyph. The two-channel level meter is available on the time screen for these color displays.
  > On aptX bitrate is not provided so `--k` is displayed instead (this is also displayed on all other codecs before real bitrate is calculated).
-
+ 
 ## 15. WebRadio
 
 This build uses the same `webstation.txt` structure as the original Karawin project, so you can easily import your favorites. However, since this version supports AAC HLS and HTTPS streams, you can also add many links that were not supported in the original build.
@@ -191,7 +226,7 @@ This build uses the same `webstation.txt` structure as the original Karawin proj
 
 There is a plan for a battery-powered build featuring a simple OLED display and a single encoder, designed as a DIY Bluetooth speaker with built-in WebRadio. Further hardware testing is planned, and the encoder UI will be simplified to suit this setup.
 
-The source is provided as is. Have fun building and using your own DIY version.
+The source is provided as is. Have fun building and using your own DIY project.
 
 Adhelor
 

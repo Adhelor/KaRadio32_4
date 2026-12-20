@@ -2980,9 +2980,14 @@ void task_addon(void *pvParams)
 			}
 		}
 
+		TickType_t deepSleepNow = xTaskGetTickCount();
+		bool streamActive = _isRadio ? state : bt_connected;
+		if (_inAPmode || streamActive)
+			deepSleepLastActivity = deepSleepNow;
+
 		uint32_t idleMinutes = deepSleepIdleMinutes();
-		if (idleMinutes > 0 &&
-			((uint64_t)(xTaskGetTickCount() - deepSleepLastActivity) * portTICK_PERIOD_MS) >=
+		if (!_inAPmode && !streamActive && idleMinutes > 0 &&
+			((uint64_t)(deepSleepNow - deepSleepLastActivity) * portTICK_PERIOD_MS) >=
 				((uint64_t)idleMinutes * 60000ULL))
 		{
 			ESP_LOGI(TAG, "Inactivity timeout reached after %u min; entering deep sleep", (unsigned)idleMinutes);
