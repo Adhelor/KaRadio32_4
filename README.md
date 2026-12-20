@@ -12,7 +12,7 @@ Original copyright notices, license texts and attribution information have been 
 
 The `components/bt` directory is based on the ESP-IDF 4.4.8 Bluetooth component. It is retained broadly intact, including subsystems not used by a given build, and remains under Apache License 2.0 and the licenses of its vendored subcomponents. Project-specific Bluetooth adaptations do not change the license of the retained ESP-IDF code.
 
-The LDAC and aptX external components originate from the `v4.4-a2dp-sink-codecs` ESP-IDF fork at `https://github.com/cfint/esp-idf/tree/v4.4-a2dp-sink-codecs/components/bt/host/bluedroid/external`, which was based on an earlier ESP-IDF 4.4 revision. The bundled `libfreeaptx` is binary-compatible with that source, and the `libldacdec` local decoder changes are limited mainly to logging and forwarding stream parameters. Parts of the multi-codec A2DP sink integration were also based on `https://github.com/WillyBilly06/ESP32-A2DP-SINK-WITH-CODECS-UPDATED/tree/PSRAM-only/esp-idf/components/bt/host/bluedroid/external`; the resulting code required project-specific adaptation to ESP-IDF 4.4.8. Neither the cfint external-codecs directory nor this fork contains additional copyright or license notices for `libfreeaptx` or `libldacdec`, so no more specific license is asserted here.
+The LDAC and aptX external components originate from the `v4.4-a2dp-sink-codecs` ESP-IDF fork at `https://github.com/cfint/esp-idf/tree/v4.4-a2dp-sink-codecs/components/bt/host/bluedroid/external`, which was based on an earlier ESP-IDF 4.4 revision. Parts of the multi-codec A2DP sink integration were also based on `https://github.com/WillyBilly06/ESP32-A2DP-SINK-WITH-CODECS-UPDATED/tree/PSRAM-only/esp-idf/components/bt/host/bluedroid/external`; the resulting code was adapted to ESP-IDF 4.4.8. Local decoder changes are mainly logging and stream-parameter forwarding.
 
 Notable third-party licenses include:
 
@@ -23,10 +23,14 @@ Notable third-party licenses include:
 - InconsolataLGC is used by the Ucglib display and exported as Ucglib-compatible raster arrays. Its license is the [SIL Open Font License](https://openfontlicense.org/), and the font is available from [1001fonts](https://www.1001fonts.com/);
 - `ucg_font_stream`, used for audio codec and stream information, uses digits and `k`, `V`, `B`, and `R` from "Blogger Sans Light", copyright 2014 Sergiy S. Tkachenko / 4th february. Blogger Sans is licensed under [CC BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/) and is available from [1001fonts](https://www.1001fonts.com/). Audio-codec identifier glyphs were drawn for this project for a consistent appearance, using a found SVG shape as visual inspiration;
 - FDK AAC: Fraunhofer FDK AAC Software License, including its patent disclaimer;
+- `libfreeaptx`: LGPL-2.1-or-later, with the full `COPYING` text retained next to the static library. Since it is linked statically, distributors should preserve the LGPL rights and provide the materials needed to relink the firmware with a modified compatible version;
+- `libldacdec`: MIT, copyright 2021 Dirk Helbig, with attribution to the MIT-licensed ATRAC9 reverse-engineering work by Alex Barney; the full license text is retained next to the component;
 - NimBLE and TinyCrypt: licenses included under `components/bt/host/nimble/`;
 - `webpage/index.html` and its build flow are inherited from KaRadio32_4 and were locally extended. Four embedded PNG icons marked as Icons8 are actively used for Previous, Play, Stop and Next; Play and Stop are reused for station playback, monitoring and instant play. The BT/WebRadio toggle is a project-created composition using the commonly recognized Bluetooth and Wi-Fi symbols; it is separate from the Icons8 assets;
 - `webpage/css-html-js-minify.py`, `generate.sh`, and `generate.bat` are inherited from KaRadio32_4. The minifier identifies version 1.2.2, author Juan Carlos, and declares GPLv3+/LGPLv3+ at [css-html-js-minify](https://github.com/juancarlospaco/css-html-js-minify);
 - bundled fonts and other web assets: their respective source notices and terms.
+
+Open-source copyright licenses for codecs do not grant codec patent rights. Commercial distribution may require separate consideration of applicable aptX/Qualcomm and LDAC/Sony patent or trademark terms.
 
 For details, refer to the applicable copyright notices and license files included in the source tree.
 
