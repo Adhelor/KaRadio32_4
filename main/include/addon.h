@@ -206,5 +206,8 @@ void customKeyAssignSkip();
 void customKeyAssignStop();
 bool customKeyAssignActive();
 void customKeyList();
+void deepSleepActivity(void);
+void deepSleepTimerCommand(char *s);
+void deepSleepWakeCommand(char *s);
 
 #endif

@@ -1,4 +1,6 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
  * HLS (m3u8) client: manifest parsing, blocking HTTP(S) downloader and segment loop.
  * Containers are handled through hls_demux_ops_t (see hls_fmp4.c).
  */

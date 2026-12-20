@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <time.h>
 #include "driver/timer.h"
@@ -135,6 +136,7 @@ static bool menuWaitForLongPressRelease = false;
 static bool menuButtonPressed = false;
 static typeScreen heldRotateScreen = snull;
 static Encoder_t *heldRotateEncoder = NULL;
+static TickType_t deepSleepLastActivity = 0;
 // state of the transient screen
 static uint8_t mTscreen = MTNEW; // 0 dont display, 1 display full, 2 display variable part
 
@@ -1362,6 +1364,8 @@ void joystickCompute(Joystick_t *enc, bool role)
 		Button state2 = getJoystick(enc, 1);
 		//		ESP_LOGD(TAG,"Button1: %i, Button2: %i",state1,state2);
 		newValue = ((state1 != Open) ? 5 : 0) + ((state2 != Open) ? -5 : 0); // sstation take + or - in any value
+		if (state1 != Open || state2 != Open)
+			deepSleepActivity();
 		typeScreen estate;
 		if (role)
 			estate = sstation;
@@ -1398,6 +1402,7 @@ void buttonCompute(Button_t *enc, uint8_t role)
 		state0 = getButtons(enc, 0);
 		if (state0 != Open)
 		{
+			deepSleepActivity();
 			ESP_LOGD(TAG, "Button0 state: %d", state0);
 			if (state0 == Clicked)
 			{
@@ -1423,6 +1428,8 @@ void buttonCompute(Button_t *enc, uint8_t role)
 		{
 			Button state1 = getButtons(enc, 1);
 			Button state2 = getButtons(enc, 2);
+			if (state1 != Open || state2 != Open)
+				deepSleepActivity();
 			newValue = ((state1 != Open) ? 5 : 0) + ((state2 != Open) ? -5 : 0);
 			typeScreen estate = snull;
 			if ((isButton0 ^ isButton1) && (!isEsplay)) // one button and not Esplay
@@ -1548,6 +1555,73 @@ void setRelblv(int8_t delta)
 	evtScreen(sbrightness);
 }
 
+void deepSleepActivity(void)
+{
+	deepSleepLastActivity = xTaskGetTickCount();
+}
+
+static uint32_t deepSleepIdleMinutes(void)
+{
+	return g_device != NULL && g_device->deep_sleep_settings_magic == DEEP_SLEEP_SETTINGS_MAGIC
+			   ? g_device->deep_sleep_idle_minutes
+			   : 0;
+}
+
+static uint32_t deepSleepWakeMinutes(void)
+{
+	return g_device != NULL && g_device->deep_sleep_settings_magic == DEEP_SLEEP_SETTINGS_MAGIC
+			   ? g_device->deep_sleep_wake_minutes
+			   : 0;
+}
+
+static uint32_t deepSleepCommandValue(char *s)
+{
+	char *start = strstr(s, "(\"");
+	if (start == NULL)
+		return UINT32_MAX;
+	char *end = strstr(start + 2, "\")");
+	if (end == NULL)
+		return UINT32_MAX;
+	uint64_t value = strtoull(start + 2, &start, 10);
+	if (start != end || value > UINT32_MAX)
+		return UINT32_MAX;
+	return (uint32_t)value;
+}
+
+static void saveDeepSleepSettings(uint32_t idleMinutes, uint32_t wakeMinutes)
+{
+	g_device->deep_sleep_idle_minutes = idleMinutes;
+	g_device->deep_sleep_wake_minutes = wakeMinutes;
+	g_device->deep_sleep_settings_magic = DEEP_SLEEP_SETTINGS_MAGIC;
+	saveDeviceSettings(g_device);
+}
+
+void deepSleepTimerCommand(char *s)
+{
+	uint32_t value = deepSleepCommandValue(s);
+	if (value == UINT32_MAX)
+	{
+		kprintf("##SYS.SLEEPT#: %u min\r\n", (unsigned)deepSleepIdleMinutes());
+		return;
+	}
+	saveDeepSleepSettings(value, deepSleepWakeMinutes());
+	deepSleepActivity();
+	kprintf("##SYS.SLEEPT#: %u min\r\n", (unsigned)value);
+}
+
+void deepSleepWakeCommand(char *s)
+{
+	uint32_t value = deepSleepCommandValue(s);
+	if (value == UINT32_MAX)
+	{
+		kprintf("##SYS.WAKE#: %u min\r\n", (unsigned)deepSleepWakeMinutes());
+		return;
+	}
+	saveDeepSleepSettings(deepSleepIdleMinutes(), value);
+	deepSleepActivity();
+	kprintf("##SYS.WAKE#: %u min\r\n", (unsigned)value);
+}
+
 static void setEncoderVolume(Encoder_t *enc, int16_t delta)
 {
 	if (delta == 0)
@@ -1646,6 +1720,8 @@ static void moveEncoderMenu(int16_t value)
 void encoderCompute(Encoder_t *enc, bool role)
 {
 	Button newButton = getButton(enc);
+	if (newButton != Open)
+		deepSleepActivity();
 
 	if (menuActive)
 	{
@@ -1792,6 +1868,7 @@ void encoderCompute(Encoder_t *enc, bool role)
 		int16_t newValue = getValue(enc);
 		if (newValue != 0) // no need to process if encoder was not moved
 		{
+			deepSleepActivity();
 			if (menuActive)
 			{
 				moveEncoderMenu(newValue);
@@ -1871,6 +1948,8 @@ void encoderCompute(Encoder_t *enc, bool role)
 	} // end of PCNT read cycle
 #else
 	int16_t newValue = -getValue(enc);
+	if (newValue != 0)
+		deepSleepActivity();
 	if (menuActive && newValue != 0)
 	{
 		moveEncoderMenu(newValue);
@@ -2004,6 +2083,7 @@ void irLoop()
 	ESP_LOGV(TAG, "Checking IR events...%d", isCustomKey);
 	while (xQueueReceive(event_ir, &evt, 0))
 	{
+		deepSleepActivity();
 		ir_event_count++; // Increment event counter
 		uint32_t evtir = ((evt.addr) << 8) | (evt.cmd & 0xFF);
 
@@ -2453,6 +2533,7 @@ void touchLoop()
 		}
 		else
 		{
+			deepSleepActivity();
 			if (tState == RELEASED)
 			{
 				ESP_LOGD(TAG, "tx: %d, ty: %d", tx, ty);
@@ -2834,6 +2915,7 @@ extern void rmt_nec_rx_task();
 void task_addon(void *pvParams)
 {
 	xTaskHandle pxCreatedTask;
+	deepSleepActivity();
 	customKeyInit();
 	initButtonDevices();
 	adcInit();
@@ -2896,6 +2978,15 @@ void task_addon(void *pvParams)
 				timestamp = mktime(dt);
 				syncTime = true;
 			}
+		}
+
+		uint32_t idleMinutes = deepSleepIdleMinutes();
+		if (idleMinutes > 0 &&
+			((uint64_t)(xTaskGetTickCount() - deepSleepLastActivity) * portTICK_PERIOD_MS) >=
+				((uint64_t)idleMinutes * 60000ULL))
+		{
+			ESP_LOGI(TAG, "Inactivity timeout reached after %u min; entering deep sleep", (unsigned)idleMinutes);
+			deepSleepStart();
 		}
 
 		if (menuActive && (TickType_t)(xTaskGetTickCount() - menuLastActivity) >= pdMS_TO_TICKS(2000))
@@ -3207,6 +3298,17 @@ void deepSleepStart(void)
 	else
 	{
 		isWakeTimer = false;
+	}
+
+	uint32_t configuredWakeMinutes = deepSleepWakeMinutes();
+	if (configuredWakeMinutes > 0)
+	{
+		wake_time_us = (uint64_t)configuredWakeMinutes * 60ULL * 1000000ULL;
+		esp_sleep_enable_timer_wakeup(wake_time_us);
+		isWakeTimer = true;
+		minutes = configuredWakeMinutes;
+		seconds = 0;
+		sprintf(buf, " %u m", minutes);
 	}
 	if (deepSleep_io != GPIO_NONE && is_rtc_gpio(deepSleep_io))
 	{

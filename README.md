@@ -1,6 +1,33 @@
-This project is based on original KaRadio32_4 https://github.com/karawin/KaRadio32_4  
+This repository contains KaRadio32_4_1, a standalone fork based on the original [KaRadio32_4](https://github.com/karawin/KaRadio32_4).
 
-Minimal chip revision for ESP32 is 3.0. I'm not using VS1053 in my test build, but support is kept (however not tested)
+The minimum supported ESP32 chip revision is 3.0. VS1053 support is retained but is not tested in the author's current build.
+
+# License and Project Attribution
+
+The original KaRadio32 code is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later). Unless explicitly stated otherwise, the modified code and additions in this repository are distributed under the same license.
+
+This also applies to new project files and to the PCNT encoder implementation added by this fork. The XPT2046 and MerusAudio components are original KaRadio32_4 components by karawin and retain the project license.
+
+Original copyright notices, license texts and attribution information have been retained in the source files wherever present. Third-party libraries and components remain subject to their respective licenses.
+
+The `components/bt` directory is based on the ESP-IDF 4.4.8 Bluetooth component. It is retained broadly intact, including subsystems not used by a given build, and remains under Apache License 2.0 and the licenses of its vendored subcomponents. Project-specific Bluetooth adaptations do not change the license of the retained ESP-IDF code.
+
+The LDAC and aptX external components most likely originate from the `v4.4-a2dp-sink-codecs` ESP-IDF fork at `https://github.com/cfint/esp-idf/tree/v4.4-a2dp-sink-codecs/components/bt/host/bluedroid/external`, which was based on an earlier ESP-IDF 4.4 revision. The bundled `libfreeaptx` is binary-compatible with that source, and the `libldacdec` README is the same. Local decoder changes are limited mainly to logging and forwarding stream parameters. Parts of the multi-codec A2DP sink integration were also based on `https://github.com/WillyBilly06/ESP32-A2DP-SINK-WITH-CODECS-UPDATED/tree/PSRAM-only/esp-idf/components/bt/host/bluedroid/external`; the resulting code required project-specific adaptation to ESP-IDF 4.4.8. Original attribution and license notices are retained wherever available.
+
+Notable third-party licenses include:
+
+- ESP-IDF and ESP Bluetooth code: Apache-2.0;
+- libmad and wolfSSL: GPL-2.0-or-later, with wolfSSL also available commercially;
+- U8g2 and Ucglib: BSD-2-Clause for library code, with separate terms for bundled fonts and assets;
+- InconsolataLGC is used by the Ucglib display and exported as Ucglib-compatible raster arrays;
+- `ucg_font_stream`, used for audio codec and stream information, uses digits and `k`, `V`, `B`, and `R` from "Blogger Sans Light", copyright 2014 Sergiy S. Tkachenko / 4th february. Blogger Sans is licensed under CC BY-ND 3.0. Audio-codec identifier glyphs were drawn for this project for a consistent appearance, using a found SVG shape as visual inspiration;
+- FDK AAC: Fraunhofer FDK AAC Software License, including its patent disclaimer;
+- NimBLE and TinyCrypt: licenses included under `components/bt/host/nimble/`;
+- bundled fonts, icons and web assets: their respective source notices and terms.
+
+For details, refer to the applicable copyright notices and license files included in the source tree.
+
+The repository-level GPL-3.0-or-later terms are intended to accompany the project source and generated firmware. A standalone GPL v3 text file at the repository root is still required for a complete source distribution.
 
 # KaRadio32 S3/BT – Changelog
 
@@ -163,4 +190,8 @@ This build uses the same `webstation.txt` structure as the original Karawin proj
 ## 16. FUTURE
 
 There is a plan for a battery-powered build featuring a simple OLED display and a single encoder, designed as a DIY Bluetooth speaker with built-in WebRadio. Further hardware testing is planned, and the encoder UI will be simplified to suit this setup.
+
+The source is provided as is. Have fun building and using your own DIY version.
+
+Adhelor
 

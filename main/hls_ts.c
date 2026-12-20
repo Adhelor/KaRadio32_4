@@ -1,4 +1,6 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
  * HLS MPEG-TS demuxer: extracts the ADTS AAC elementary stream (stream_type 0x0F).
  */
 #include "hls.h"

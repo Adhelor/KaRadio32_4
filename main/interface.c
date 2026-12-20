@@ -135,6 +135,8 @@ sys.heap: show the ram heap size\r\n\
 sys.boot: reboot.\r\n\
 sys.rev(ert): Select the other valid OTA image for the next boot (restart required).\r\n\
 sys.sleep: Enter deep sleep mode.\r\n\
+sys.sleept and sys.sleept(\"x\"): Deep sleep after x minutes of inactivity (0 = disabled).\r\n\
+sys.wake and sys.wake(\"x\"): Wake x minutes after entering deep sleep (0 = disabled).\r\n\
 sys.patch and sys.patch(\"x\"): Display or change the VS1053 patch status.\r\n\
 sys.version: Display the Release and Revision numbers\r\n\
 sys.tzo and sys.tzo(\"x:y\"): Display and set the timezone offset.\r\n\
@@ -2222,6 +2224,7 @@ void btpass(char *s)
 #endif
 void checkCommand(int size, char *s)
 {
+	deepSleepActivity();
 	char *tmp = (char *)kmalloc((size + 1) * sizeof(char));
 	int i;
 	for (i = 0; i < size; i++)
@@ -2478,6 +2481,10 @@ void checkCommand(int size, char *s)
 			vTaskDelay(pdMS_TO_TICKS(50)); // Wait for output to settle
 			esp_restart();
 		}
+		else if (startsWith("sleept", tmp + 4))
+			deepSleepTimerCommand(tmp);
+		else if (startsWith("wake", tmp + 4))
+			deepSleepWakeCommand(tmp);
 		else if (strcmp(tmp + 4, "sleep") == 0)
 		{
 			kprintf("##System going to deep sleep - press encoder button or remote to wake#\r\n");

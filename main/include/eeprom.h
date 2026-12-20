@@ -51,6 +51,7 @@
 #define DISPLAY_PALETTE_MAGIC 0x50414C31
 #define AUDIO_METER_SETTINGS_MAGIC 0xA7
 #define ENCODER_PULL_SETTINGS_MAGIC 0xA55A
+#define DEEP_SLEEP_SETTINGS_MAGIC 0xD351A55A
 #define ENC_PULL_NONE 0
 #define ENC_PULL_UP 1
 #define ENC_PULL_DOWN 2
@@ -132,6 +133,9 @@ struct device_settings {
 	uint8_t encoder_pull0; // 0 = none, 1 = pull-up, 2 = pull-down
 	uint8_t encoder_pull1;
 	uint16_t encoder_pull_magic; // valid only when equal to ENCODER_PULL_SETTINGS_MAGIC
+	uint32_t deep_sleep_idle_minutes;
+	uint32_t deep_sleep_wake_minutes;
+	uint32_t deep_sleep_settings_magic;
 };// Device_Settings;
 
 struct shoutcast_info {

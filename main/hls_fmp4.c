@@ -1,4 +1,6 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
  * Streaming fragmented MP4 (CMAF) -> ADTS AAC demuxer for HLS.
  * Boxes moov/moof are buffered (small), mdat is streamed sample by sample.
  */

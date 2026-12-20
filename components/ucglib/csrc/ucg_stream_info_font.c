@@ -3,6 +3,10 @@
   Copyright: (c) 2014 Sergiy S. Tkachenko / 4th february
   Glyphs: 14/15
   BBX Build Mode: 0
+
+  Project-generated Ucglib font data. Digits and k/V/B/R retain the Blogger
+  Sans source attribution above (CC BY-ND 3.0); the audio identifier glyphs
+  were drawn for this project for a consistent visual appearance.
 */
 #include "ucg.h"
 const ucg_fntpgm_uint8_t ucg_font_stream[706] UCG_FONT_SECTION("ucg_font_stream") = {
