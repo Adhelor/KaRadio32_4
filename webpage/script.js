@@ -31,7 +31,8 @@ function openwebsocket() {
 			if (arr["wssound"]) soundResp(arr["wssound"]);
 			if (arr["monitor"]) playMonitor(arr["monitor"]);
 			if (arr["wsstation"]) wsplayStation(arr["wsstation"]);
-			if (arr["wsrssi"]) { document.getElementById('rssi').innerHTML = arr["wsrssi"] + ' dBm'; setTimeout(wsaskrssi, 5000); }
+			if (Object.prototype.hasOwnProperty.call(arr, "wsrssi"))
+				document.getElementById('rssi').textContent = arr["wsrssi"] + ' dBm';
 			if (arr["upgrade"]) { document.getElementById('updatefb').innerHTML = arr["upgrade"]; }
 			if (arr["iurl"]) { document.getElementById('instant_url').value = arr["iurl"]; buildURL(); }
 			if (arr["ipath"]) { document.getElementById('instant_path').value = arr["ipath"]; buildURL(); }
@@ -45,7 +46,9 @@ function openwebsocket() {
 			window.clearInterval(window.timerID);
 			window.timerID = 0;
 		}
-		setTimeout(wsaskrssi, 5000); // start the rssi display
+		wsaskrssi();
+		if (intervalrssi) window.clearInterval(intervalrssi);
+		intervalrssi = window.setInterval(wsaskrssi, 5000);
 		websocket.send("opencheck");
 	}
 	websocket.onclose = function (event) {
@@ -53,6 +56,10 @@ function openwebsocket() {
 		console.log("onclose reason: " + event.reason);
 		if (!window.timerID) { /* avoid firing a new setInterval, after one has been done */
 			window.timerID = setInterval(function () { checkwebsocket() }, 1500);
+		}
+		if (intervalrssi) {
+			window.clearInterval(intervalrssi);
+			intervalrssi = 0;
 		}
 	}
 	websocket.onerror = function (event) {
@@ -70,7 +77,8 @@ function changeTitle($arr) {
 // ask for the rssi and restart the timer
 function wsaskrssi() {
 	try {
-		websocket.send("wsrssi &");
+		if (websocket && websocket.readyState === WebSocket.OPEN)
+			websocket.send("wsrssi &");
 	} catch (e) { console.log("error" + e); }
 }
 
@@ -502,18 +510,18 @@ function onRangeChangeSpatial($range, $spanid, $nosave) {
 	if (typeof ($nosave) == 'undefined') saveSoundSettings();
 }
 function onRangeVolChange(value, local) {
-    // UI shows Volume from 0 mute to 23 max no log10 conversion
-    document.getElementById('vol1_span').innerHTML = value;
-    document.getElementById('vol_span').innerHTML = value;
-    document.getElementById('vol_range').value = value;
-    document.getElementById('vol1_range').value = value;
+	// UI shows Volume from 0 mute to 23 max no log10 conversion
+	document.getElementById('vol1_span').innerHTML = value;
+	document.getElementById('vol_span').innerHTML = value;
+	document.getElementById('vol_range').value = value;
+	document.getElementById('vol1_range').value = value;
 
-    if (local) {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "soundvol", false);
-        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        xhr.send("vol=" + value + "&");
-    }
+	if (local) {
+		const xhr = new XMLHttpRequest();
+		xhr.open("POST", "soundvol", false);
+		xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+		xhr.send("vol=" + value + "&");
+	}
 }
 function wifi(valid) {
 	var xhr = new XMLHttpRequest();
@@ -627,176 +635,176 @@ function hardware(valid) {
 }
 // Convert #RRGGBB to RGB565 and back to #RRGGBB to simulate TFT limitations
 function limitToRGB565(hexColor) {
-  if (!hexColor || hexColor.charAt(0) !== '#') return "#000000";
-  
-  // Extract 8-bit channels
-  let r = parseInt(hexColor.substring(1, 3), 16);
-  let g = parseInt(hexColor.substring(3, 5), 16);
-  let b = parseInt(hexColor.substring(5, 7), 16);
+	if (!hexColor || hexColor.charAt(0) !== '#') return "#000000";
 
-  // Quantize to RGB565
-  let r5 = (r >> 3) & 0x1F;
-  let g6 = (g >> 2) & 0x3F;
-  let b5 = (b >> 3) & 0x1F;
+	// Extract 8-bit channels
+	let r = parseInt(hexColor.substring(1, 3), 16);
+	let g = parseInt(hexColor.substring(3, 5), 16);
+	let b = parseInt(hexColor.substring(5, 7), 16);
 
-  // Scale back to 24-bit for Canvas rendering
-  let r8 = Math.round((r5 * 255) / 31);
-  let g8 = Math.round((g6 * 255) / 63);
-  let b8 = Math.round((b5 * 255) / 31);
+	// Quantize to RGB565
+	let r5 = (r >> 3) & 0x1F;
+	let g6 = (g >> 2) & 0x3F;
+	let b5 = (b >> 3) & 0x1F;
 
-  return "#" + 
-    ("0" + r8.toString(16)).slice(-2) + 
-    ("0" + g8.toString(16)).slice(-2) + 
-    ("0" + b8.toString(16)).slice(-2);
+	// Scale back to 24-bit for Canvas rendering
+	let r8 = Math.round((r5 * 255) / 31);
+	let g8 = Math.round((g6 * 255) / 63);
+	let b8 = Math.round((b5 * 255) / 31);
+
+	return "#" +
+		("0" + r8.toString(16)).slice(-2) +
+		("0" + g8.toString(16)).slice(-2) +
+		("0" + b8.toString(16)).slice(-2);
 }
 // Update color picker value based on dropdown selection
 function chgElement() {
-  const pck = document.getElementById('p_val');
-  const sel = document.getElementById('sel');
-  if (pck && sel) {
-    pck.value = window.palColors[sel.value] || "#000000";
-    draw();
-  }
+	const pck = document.getElementById('p_val');
+	const sel = document.getElementById('sel');
+	if (pck && sel) {
+		pck.value = window.palColors[sel.value] || "#000000";
+		draw();
+	}
 }
 // Update color array, force pickcolor tool to RGB565, and redraw canvas
 function updColor(v) {
-  const sel = document.getElementById('sel');
-  const pck = document.getElementById('p_val');
-  
-  // Force the selected color to fit RGB565 space immediately
-  let limitedColor = limitToRGB565(v);
-  
-  window.palColors[sel.value] = limitedColor;
-  if (pck) pck.value = limitedColor; // Sync the browser's color picker tool
-  
-  draw();
+	const sel = document.getElementById('sel');
+	const pck = document.getElementById('p_val');
+
+	// Force the selected color to fit RGB565 space immediately
+	let limitedColor = limitToRGB565(v);
+
+	window.palColors[sel.value] = limitedColor;
+	if (pck) pck.value = limitedColor; // Sync the browser's color picker tool
+
+	draw();
 }
 // Parse JSON from ESP32 response and refresh view
 function parseResponse(responseText) {
-  var colors = JSON.parse(responseText).colors;
-  for (var i = 0; i < colors.length; i++) {
-    window.palColors[i] = colors[i];
-  }
-  chgElement();
-  draw();
+	var colors = JSON.parse(responseText).colors;
+	for (var i = 0; i < colors.length; i++) {
+		window.palColors[i] = colors[i];
+	}
+	chgElement();
+	draw();
 }
 
 // Fetch current palette configuration from ESP32 NVS
 function loadDisplayPalette() {
-  var xhr = new XMLHttpRequest();
-  xhr.onreadystatechange = function () {
-    if (xhr.readyState == 4 && xhr.status == 200) parseResponse(xhr.responseText);
-  };
-  xhr.open("POST", "palette", true);
-  xhr.setRequestHeader(content, ctype); // Uses global network headers from your fork
-  xhr.send("save=0&");
+	var xhr = new XMLHttpRequest();
+	xhr.onreadystatechange = function () {
+		if (xhr.readyState == 4 && xhr.status == 200) parseResponse(xhr.responseText);
+	};
+	xhr.open("POST", "palette", true);
+	xhr.setRequestHeader(content, ctype); // Uses global network headers from your fork
+	xhr.send("save=0&");
 }
 
 // Save modified palette config to ESP32 NVS
 function saveDisplayPalette() {
-  document.getElementById("paletteStatus").textContent = "Saving...";
-  var xhr = new XMLHttpRequest();
-  xhr.onreadystatechange = function () {
-    if (xhr.readyState == 4 && xhr.status == 200) {
-      parseResponse(xhr.responseText);
-      document.getElementById("paletteStatus").textContent = "Saved";
-    }
-  };
-  var data = "save=1";
-  for (var i = 0; i < window.palColors.length; i++) {
-    data += "&color" + i + "=" + window.palColors[i].substring(1);
-  }
-  xhr.open("POST", "palette", true);
-  xhr.setRequestHeader(content, ctype);
-  xhr.send(data + "&");
+	document.getElementById("paletteStatus").textContent = "Saving...";
+	var xhr = new XMLHttpRequest();
+	xhr.onreadystatechange = function () {
+		if (xhr.readyState == 4 && xhr.status == 200) {
+			parseResponse(xhr.responseText);
+			document.getElementById("paletteStatus").textContent = "Saved";
+		}
+	};
+	var data = "save=1";
+	for (var i = 0; i < window.palColors.length; i++) {
+		data += "&color" + i + "=" + window.palColors[i].substring(1);
+	}
+	xhr.open("POST", "palette", true);
+	xhr.setRequestHeader(content, ctype);
+	xhr.send(data + "&");
 }
 
 // Render a fixed design sample independent of the device's current state.
 function draw() {
-  if (!cx) {
-    cv = document.getElementById('scr');
-    if (!cv) return;
-    cx = cv.getContext('2d');
-  }
+	if (!cx) {
+		cv = document.getElementById('scr');
+		if (!cv) return;
+		cx = cv.getContext('2d');
+	}
 
-  // Apply RGB565 filter to the active palette array
-  let c = window.palColors.map(color => limitToRGB565(color));
+	// Apply RGB565 filter to the active palette array
+	let c = window.palColors.map(color => limitToRGB565(color));
 
 	cx.textBaseline = "top";
-  cx.textAlign = "left";
-  cx.fillStyle = c[3];
-  cx.fillRect(0, 0, 320, 240);
+	cx.textAlign = "left";
+	cx.fillStyle = c[3];
+	cx.fillRect(0, 0, 320, 240);
 
-  // Main radio screen.
-  cx.fillStyle = c[0];
-  cx.fillRect(0, 0, 320, 48);
-  cx.fillStyle = c[1];
-  cx.font = "bold 19px monospace";
-  cx.textAlign = "center";
-  cx.fillText("HH:MM", 166, 14);
+	// Main radio screen.
+	cx.fillStyle = c[0];
+	cx.fillRect(0, 0, 320, 48);
+	cx.fillStyle = c[1];
+	cx.font = "bold 19px monospace";
+	cx.textAlign = "center";
+	cx.fillText("HH:MM", 166, 14);
 
-  // The station-name row is black with body text on the 320x240 radio layout.
-  cx.fillStyle = c[3];
-  cx.fillRect(0, 48, 320, 20);
-  cx.fillStyle = c[2];
-  cx.textAlign = "left";
-  cx.font = "16px monospace";
-  cx.fillText("1. Station name", 1, 49);
-  cx.fillStyle = c[4];
-  cx.fillText("Station line 1", 0, 67);
-  cx.fillStyle = c[6];
-  cx.fillText("Station line 2", 0, 86);
-  const separatorGradient = cx.createLinearGradient(0, 0, 320, 0);
-  separatorGradient.addColorStop(0, c[7]);
-  separatorGradient.addColorStop(1, c[8]);
-  cx.fillStyle = separatorGradient;
-  cx.fillRect(0, 107, 320, 2);
-  cx.fillStyle = c[7];
-  cx.fillText("Title line 1", 0, 111);
-  cx.fillStyle = c[8];
-  cx.font = "bold 32px monospace";
-  cx.textAlign = "center";
-  cx.textBaseline = "middle";
-  cx.fillText("HH:MM", 160, 140);
-  cx.textBaseline = "top";
-  cx.textAlign = "left";
-  cx.font = "16px monospace";
-  cx.fillStyle = c[8];
-  cx.fillText("Title line 2", 0, 165);
-  // The stime IP uses status text; RSSI uses header text in the firmware.
-  cx.fillStyle = c[5];
-  cx.font = "14px monospace";
-  cx.fillText("IP: 192.168.1.100", 4, 190);
-  cx.fillStyle = c[1];
-  cx.fillText("RSSI: -56 dBm", 4, 208);
+	// The station-name row is black with body text on the 320x240 radio layout.
+	cx.fillStyle = c[3];
+	cx.fillRect(0, 48, 320, 20);
+	cx.fillStyle = c[2];
+	cx.textAlign = "left";
+	cx.font = "16px monospace";
+	cx.fillText("1. Station name", 1, 49);
+	cx.fillStyle = c[4];
+	cx.fillText("Station line 1", 0, 67);
+	cx.fillStyle = c[6];
+	cx.fillText("Station line 2", 0, 86);
+	const separatorGradient = cx.createLinearGradient(0, 0, 320, 0);
+	separatorGradient.addColorStop(0, c[7]);
+	separatorGradient.addColorStop(1, c[8]);
+	cx.fillStyle = separatorGradient;
+	cx.fillRect(0, 107, 320, 2);
+	cx.fillStyle = c[7];
+	cx.fillText("Title line 1", 0, 111);
+	cx.fillStyle = c[8];
+	cx.font = "bold 32px monospace";
+	cx.textAlign = "center";
+	cx.textBaseline = "middle";
+	cx.fillText("HH:MM", 160, 140);
+	cx.textBaseline = "top";
+	cx.textAlign = "left";
+	cx.font = "16px monospace";
+	cx.fillStyle = c[8];
+	cx.fillText("Title line 2", 0, 165);
+	// The stime IP uses status text; RSSI uses header text in the firmware.
+	cx.fillStyle = c[5];
+	cx.font = "14px monospace";
+	cx.fillText("IP: 192.168.1.100", 4, 190);
+	cx.fillStyle = c[1];
+	cx.fillText("RSSI: -56 dBm", 4, 208);
 
-  // Fixed designer samples, independent of the device's current state.
-  const volume = 0.65;
-  const battery = 0.99;
-  cx.strokeStyle = c[10];
-  cx.strokeRect(0, 230, 160, 8);
-  cx.strokeStyle = c[13];
-  cx.strokeRect(160, 230, 160, 8);
-  cx.fillStyle = c[3];
-  cx.fillRect(1, 231, 158, 6);
-  cx.fillRect(161, 231, 158, 6);
-  cx.fillStyle = c[11];
-  cx.fillRect(1, 231, 158 * volume, 6);
-  const batteryFillWidth = 158 * battery;
-  for (let pixel = 0; pixel < batteryFillWidth; pixel++) {
-    const percent = Math.round((pixel / Math.max(1, batteryFillWidth - 1)) * 100);
-    cx.fillStyle = limitToRGB565(blendDisplayColors(c[15], c[16], percent));
-    cx.fillRect(161 + pixel, 231, 1, 6);
-  }
+	// Fixed designer samples, independent of the device's current state.
+	const volume = 0.65;
+	const battery = 0.99;
+	cx.strokeStyle = c[10];
+	cx.strokeRect(0, 230, 160, 8);
+	cx.strokeStyle = c[13];
+	cx.strokeRect(160, 230, 160, 8);
+	cx.fillStyle = c[3];
+	cx.fillRect(1, 231, 158, 6);
+	cx.fillRect(161, 231, 158, 6);
+	cx.fillStyle = c[11];
+	cx.fillRect(1, 231, 158 * volume, 6);
+	const batteryFillWidth = 158 * battery;
+	for (let pixel = 0; pixel < batteryFillWidth; pixel++) {
+		const percent = Math.round((pixel / Math.max(1, batteryFillWidth - 1)) * 100);
+		cx.fillStyle = limitToRGB565(blendDisplayColors(c[15], c[16], percent));
+		cx.fillRect(161 + pixel, 231, 1, 6);
+	}
 }
 
 function blendDisplayColors(low, high, percent) {
-  const lowChannels = low.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16));
-  const highChannels = high.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16));
-  const channels = lowChannels.map((value, index) =>
-    Math.round(value + ((highChannels[index] - value) * percent) / 100)
-  );
-  return "#" + channels.map(value => ("0" + value.toString(16)).slice(-2)).join("");
+	const lowChannels = low.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16));
+	const highChannels = high.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16));
+	const channels = lowChannels.map((value, index) =>
+		Math.round(value + ((highChannels[index] - value) * percent) / 100)
+	);
+	return "#" + channels.map(value => ("0" + value.toString(16)).slice(-2)).join("");
 }
 
 function instantPlay() {
@@ -1337,8 +1345,20 @@ function stChanged() {
 		/*				file=tbody.rows[ind].cells[3].innerText;
 						port= tbody.rows[ind].cells[4].innerText;*/
 		ovol = tbody.rows[ind].cells[3].innerText;
-		localStorage.setItem(id, "{\"Name\":\"" + name + "\",\"URL\":\"" + url + "\",\"File\":\"" + file + "\",\"Port\":\"" + port + "\",\"ovol\":\"" + ovol + "\"}");
-		tosend = tosend + "&id=" + id + "&url=" + url + "&name=" + name + "&file=" + file + "&port=" + port + "&ovol=" + ovol + "&";
+		localStorage.setItem(id, JSON.stringify({
+			"Name": name,
+			"URL": url,
+			"File": file,
+			"Port": port,
+			"ovol": ovol
+		}));
+		tosend = tosend
+			+ "&id=" + encodeURIComponent(id)
+			+ "&url=" + url
+			+ "&name=" + encodeURIComponent(name)
+			+ "&file=" + encodeURIComponent(file)
+			+ "&port=" + encodeURIComponent(port)
+			+ "&ovol=" + encodeURIComponent(ovol) + "&";
 	}
 	promptworking(working); // some time to display promptworking
 	if (stchanged && confirm("The list is modified. Do you want to save the modified list?")) {
@@ -1352,7 +1372,7 @@ function stChanged() {
 		{
 			try {
 				tosend = "nb=" + indmax;
-				for (i = 0; i < indmax; i++)
+				for (i = 0; i < indmax && i < maxStation; i++)
 					fillInfo(index + i);
 				xhr.open("POST", "setStation", false);
 				xhr.setRequestHeader(content, ctype);
@@ -1362,8 +1382,9 @@ function stChanged() {
 		indmax = 8;
 		for (index = 7; index < maxStation; index += indmax) {
 			try {
-				tosend = "nb=" + indmax;
-				for (i = 0; i < indmax; i++)
+				var batchCount = Math.min(indmax, maxStation - index);
+				tosend = "nb=" + batchCount;
+				for (i = 0; i < batchCount; i++)
 					fillInfo(index + i);
 				xhr.open("POST", "setStation", false);
 				xhr.setRequestHeader(content, ctype);
@@ -1646,6 +1667,19 @@ function doUpload(pin) {
 }
 
 window.onresize = resizeContent;
+function loadFirmwareVersion() {
+	fetch('/version')
+		.then(function (response) {
+			if (!response.ok) throw new Error('HTTP ' + response.status);
+			return response.text();
+		})
+		.then(function (version) {
+			document.getElementById('firmwareVersion').textContent = version.trim();
+		})
+		.catch(function () {
+			document.getElementById('firmwareVersion').textContent = 'Version unavailable';
+		});
+}
 function printList() {
 	var html = "<html>";
 	id = 0;
@@ -1669,7 +1703,217 @@ function printList() {
 	printWin.print();
 	printWin.close();
 }
+function parseStationUrlParts(rawUrl) {
+	var a = document.createElement('a');
+	rawUrl = (rawUrl || '').trim();
+	if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'http://' + rawUrl;
+	a.href = rawUrl;
+	var host = (a.protocol === 'https:' ? 'https://' : '') + a.hostname;
+	if (!a.hostname || (a.protocol !== 'http:' && a.protocol !== 'https:'))
+		return null;
+	var port = a.port || (a.protocol === 'https:' ? '443' : '80');
+	var path = (a.pathname || '/') + (a.search || '') + (a.hash || '');
+	return { host: host, port: port, path: path };
+}
 
+function appendRawStationObj(obj) {
+	if (!obj || !obj.URL || obj.URL.trim().length === 0) return false;
+	var cleanObj = {
+		"Name": (obj.Name || "Imported").toString(),
+		"URL": obj.URL.toString(),
+		"File": (obj.File || "/").toString(),
+		"Port": (obj.Port || "80").toString(),
+		"ovol": (obj.ovol || "0").toString()
+	};
+	for (var i = 0; i < maxStation; i++) {
+		var existing = localStorage.getItem(i.toString());
+		var isEmpty = !existing;
+		if (!isEmpty) {
+			try {
+				var parsed = JSON.parse(existing);
+				if (!parsed || !parsed.URL || parsed.URL.length === 0) isEmpty = true;
+			} catch (e) { isEmpty = true; }
+		}
+		if (isEmpty) {
+			localStorage.setItem(i.toString(), JSON.stringify(cleanObj));
+			return true;
+		}
+	}
+	return false;
+}
+
+function importPlaylistFile() {
+	var fileInput = document.getElementById('plImportFile');
+	var status = document.getElementById('plImportStatus');
+	if (!fileInput.files || !fileInput.files.length) {
+		status.textContent = 'Select a file first.';
+		return;
+	}
+	var reader = new FileReader();
+	reader.onload = function (e) {
+		var lines = e.target.result.split(/\r?\n/);
+		var added = 0, pendingName = '', plsTitles = {}, plsFiles = {};
+
+		for (var i = 0; i < lines.length; i++) {
+			var line = lines[i].trim();
+			if (!line) continue;
+
+			if (line.charAt(0) === '{') {
+				try {
+					var obj = JSON.parse(line);
+					if (appendRawStationObj(obj)) added++;
+				} catch (err) { console.log("JSON line parse error: " + err); }
+			} else if (line.indexOf('#EXTINF:') === 0) {
+				var comma = line.indexOf(',');
+				pendingName = comma !== -1 ? line.substring(comma + 1).trim() : '';
+			} else if (/^Title(\d+)=(.+)/i.test(line)) {
+				var mT = line.match(/^Title(\d+)=(.+)/i);
+				plsTitles[mT[1]] = mT[2].trim();
+			} else if (/^File(\d+)=(.+)/i.test(line)) {
+				var mF = line.match(/^File(\d+)=(.+)/i);
+				plsFiles[mF[1]] = mF[2].trim();
+			} else if (line.charAt(0) !== '#' && line.charAt(0) !== '[') {
+				if (/^https?:\/\//i.test(line)) {
+					if (appendStationToLocal(pendingName || line, line, 0)) added++;
+					pendingName = '';
+				}
+			}
+		}
+
+		for (var k in plsFiles) {
+			if (appendStationToLocal(plsTitles[k] || plsFiles[k], plsFiles[k], 0)) added++;
+		}
+
+		if (added > 0) {
+			stchanged = true;
+			document.getElementById('stsave').disabled = false;
+			if (typeof loadStations === 'function') loadStations();
+			if (typeof loadStationsList === 'function') loadStationsList(maxStation);
+			if (typeof setMainHeight === 'function') setMainHeight('tab-content2');
+		}
+		status.textContent = 'Added ' + added + ' stations (click "Save the list" to write to ESP32).';
+	};
+	reader.onerror = function () {
+		status.textContent = 'Could not read the selected file.';
+	};
+	reader.readAsText(fileInput.files[0]);
+}
+
+function appendStationToLocal(name, rawUrl, ovol) {
+  var cleanName = (name || 'Imported').replace(/["\\]/g, ' ').trim().substring(0, 32);
+  var p = parseStationUrlParts(rawUrl);
+  if (!p || p.host.length > 72 || p.path.length > 115) return false;
+  var obj = {
+    "Name": cleanName,
+    "URL": p.host,
+    "File": p.path,
+    "Port": p.port.toString(),
+    "ovol": (ovol || 0).toString()
+  };
+  for (var i = 0; i < maxStation; i++) {
+    var existing = localStorage.getItem(i.toString());
+    var isEmpty = !existing;
+    if (!isEmpty) {
+      try {
+        var parsed = JSON.parse(existing);
+        if (!parsed || !parsed.URL || parsed.URL.length === 0) isEmpty = true;
+      } catch (e) { isEmpty = true; }
+    }
+    if (isEmpty) {
+      localStorage.setItem(i.toString(), JSON.stringify(obj));
+      return true;
+    }
+  }
+  return false;
+}
+
+// === 2. WYSZUKIWARKA RADIO-BROWSER ===
+var rbLastResults = [];
+
+function searchRadioBrowser() {
+  var q = document.getElementById('rbQuery').value.trim();
+  var cc = document.getElementById('rbCountry').value.trim().toUpperCase();
+  var status = document.getElementById('rbStatus');
+  var box = document.getElementById('rbResults');
+
+  if (!q && !cc) {
+    status.textContent = 'Enter a name or country code.';
+    return;
+  }
+
+  status.textContent = 'Searching...';
+  box.innerHTML = '';
+
+  var apiUrl = 'https://all.api.radio-browser.info/json/stations/search?limit=50&hidebroken=true';
+  if (q) apiUrl += '&name=' + encodeURIComponent(q);
+  if (cc) apiUrl += '&countrycode=' + encodeURIComponent(cc);
+
+  fetch(apiUrl)
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function (list) {
+      rbLastResults = list || [];
+      status.textContent = 'Found: ' + rbLastResults.length;
+      if (!rbLastResults.length) return;
+
+      var html = '<table style="width:100%; border-collapse:collapse; font-size:13px;">';
+      for (var i = 0; i < rbLastResults.length; i++) {
+        var st = rbLastResults[i];
+        var streamUrl = st.url_resolved || st.url;
+        var info = (st.codec || '') + (st.bitrate ? ' ' + st.bitrate + 'k' : '') + (st.countrycode ? ' [' + st.countrycode + ']' : '');
+        html += '<tr style="border-bottom:1px solid #666;">' +
+          '<td style="padding:4px;"><b>' + escapeHtml(st.name) + '</b> <small>(' + escapeHtml(info) + ')</small><br><small style="opacity:0.8;">' + escapeHtml(streamUrl) + '</small></td>' +
+          '<td style="width:170px; text-align:right; white-space:nowrap; padding:4px;">' +
+          '<input type="button" style="min-width:65px; margin-right:4px;" value="Instant" onclick="rbSendInstant(' + i + ')" />' +
+          '<input type="button" style="min-width:65px;" value="+ Add" onclick="rbAddStation(' + i + ')" />' +
+          '</td></tr>';
+      }
+      html += '</table>';
+      box.innerHTML = html;
+      if (typeof setMainHeight === 'function') setMainHeight('tab-content2');
+    })
+    .catch(function (err) {
+      status.textContent = 'API error: ' + err;
+    });
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, function (m) {
+    if (m === '&') return '&amp;';
+    if (m === '<') return '&lt;';
+    if (m === '>') return '&gt;';
+    if (m === '"') return '&quot;';
+    return '&#39;';
+  });
+}
+
+function rbSendInstant(idx) {
+  var st = rbLastResults[idx];
+  if (!st) return;
+  var streamUrl = st.url_resolved || st.url;
+  document.getElementById('instant_URL').value = streamUrl;
+  parseInstantURL();
+  instantPlay();
+  document.getElementById('rbStatus').textContent = 'Sent to Instant Play: ' + st.name;
+}
+
+function rbAddStation(idx) {
+  var st = rbLastResults[idx];
+  if (!st) return;
+  var streamUrl = st.url_resolved || st.url;
+  if (appendStationToLocal(st.name, streamUrl, 0)) {
+    stchanged = true;
+    document.getElementById('stsave').disabled = false;
+    if (typeof loadStations === 'function') loadStations();
+    if (typeof loadStationsList === 'function') loadStationsList(maxStation);
+    if (typeof setMainHeight === 'function') setMainHeight('tab-content2');
+    document.getElementById('rbStatus').textContent = 'Added: ' + st.name + ' (click "Save the list").';
+  } else {
+    document.getElementById('rbStatus').textContent = 'Station was not added: no free slot or URL/path is too long.';
+  }
+}
 document.addEventListener("DOMContentLoaded", function () {
 	document.getElementById("tab1").addEventListener("click", function () {
 		if (stchanged) stChanged();
@@ -1745,6 +1989,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	wifi(0);
 	hardware(0);
 	loadDisplayPalette();
+	loadFirmwareVersion();
 	autostart();
 	atheme();
 	// checkversion();

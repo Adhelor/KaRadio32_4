@@ -1,43 +1,25 @@
 # Hardware configuration partition
 
-This port of KaRadio32 allows you to configure gpio's and don't need IR keys defined in csv.  
-This allows you to take advantage of the standard software even if your port configuration and/or your remote control are not the same.  
-The configuration must be specified in a csv file.  
-A template is given by the pattern.csv file
+This port of KaRadio32 allows GPIO and hardware options to be configured in an NVS CSV file. IR command codes do not need to be defined in the CSV and can be assigned later with `ir.assign`.
+Use one of the files in `boards/` as a template; there is no `pattern.csv` in this repository.
 
 ---------------
 1/ Prerequisite
 ---------------
 Toolchain Setup
 --------------------
-The quick setup is to download the Windows all-in-one toolchain & MSYS2 zip file from dl.espressif.com. See  
+Use ESP-IDF 4.4.8 and its supported Python environment. ESP-IDF 5.2 may require code adjustments and is not the reference toolchain for this repository. The board CSV generator is in `boards/` and uses the NVS generator from `$IDF_PATH`.
 
-[https://docs.espressif.com/projects/esp-idf/en/release-v3.3/get-started/windows-setup-scratch.html#configure-windows-toolchain-from-scratch](https://docs.espressif.com/projects/esp-idf/en/release-v4.4/esp32/get-started/windows-setup-scratch.html#configure-windows-toolchain-from-scratch)
-
-- Unzip the zip file to C:\ (or some other location, but this guide assumes C:\) and it will create an msys32 directory with a pre-prepared environment.
-- Open a MSYS2 MINGW32 terminal window by running C:\msys32\mingw32.exe. Create a directory named "esp" that is a default location to develop ESP32 applications. To do so, run the following shell command: mkdir -p ~/esp
-- Type : cd ~/esp to move the newly created directory. If there are no error messages you are done with this step.
-- Type : git clone -b v4.4.8 --recursive https://github.com/espressif/esp-idf.git
-- Create a new script file in C:/msys32/etc/profile.d/ directory. Name it export_idf_path.sh
-Identify the path to ESP-IDF directory. It is specific to your system configuration and may look something like C:\msys32\home\"your-user-name"\esp\esp-idf
-Add this to the above created script file: export IDF_PATH="C:/msys32/home/"your-user-name/esp/esp-idf"
-Save the script file.
-- Close MSYS2 window and open it again. Check if IDF_PATH is set, by typing: printenv IDF_PATH
-The path previously entered in the script file should be printed out.
-- Type : pip install --upgrade setuptools  
-- Type : python -m pip install --upgrade pip
-- Type : pip install future
-- Type : pacman -S mingw-w64-i686-python2-cryptography
-- Type : pip install cryptography
-- Place the Ka-Radio32 files in folder of your choice by cloning repository or just downloading and unpacking zip file.
-  > Find it at https://github.com/karawin/Ka-Radio32_4 for original project, or https://github.com/Adhelor/KaRadio32_4 if you want to use my port
+```text
+git clone https://github.com/Adhelor/KaRadio32_4.git
+cd KaRadio32_4
+idf.py build
+```
 ---
   
-Second  make sure you have an updated partitions.bin file.  
-Find it at "your-user-name"/esp/Ka-Radio32/tree/master/binaries  
-This file contains the system partitions:
-```
-$ make partition_table
+Use the partition table matching the flash size. The included 4 MB table contains:
+```text
+$ idf.py partition-table
 Toolchain path: /opt/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc
 Toolchain version: crosstool-ng-1.22.0-80-g6c4433a5
 Compiler version: 5.2.0
@@ -56,14 +38,10 @@ stations,65,0,0x3ec000,64K,
 device1,66,0,0x3fc000,4K,
 hardware,data,nvs,0x3fd000,12K,
 *******************************************************************************
-Partition flashing command:
-python /home/jp/esp/esp-idf/components/esptool_py/esptool/esptool.py --chip esp32 --port com5 --baud 460800 --before default_reset --after hard_reset write_flash 0x8000 /home/jp/esp/Ka-Radio32/build/partitions.bin
+Flash the generated partition table with the normal ESP-IDF command or `idf.py flash`.
 ************************************************ *****************************
 ```
-Compared to original version, it's assigning more place to OTA's partitions (1964k compared to 1792K).
-
-adjust any csv file from templates
-Beware: not comment lines or empty lines are allowed in a csv file.
+For 8 MB flash, use `partitions_8_MB.csv`. Both included tables place the `hardware` partition at `0x3fd000`.
 
 #### WARNING:
 The declaration of gpio's is a not so easy task - check carefully against straping pins and
@@ -78,7 +56,7 @@ See the log on the serial interface.
 ------------------------------------
 Edit the csv file to enter your gpio and options definitions.  
 See gpio.h for the default values if missing in the csv file.  
-Only modify the lines beginning with L_ or P_ or O_ by modifying only the last number.  
+Modify values on the `L_`, `P_` or `O_` lines as appropriate. `K_SPI` is a hardware selection key; the `K_*` IR command entries are not normally edited manually.
 for example:  
 P_MISO, data,u8,19  
 Change 19 to the desired number.  
@@ -94,7 +72,7 @@ These strings can be viewed with the command sys.conf on serial or telnet.
 ## GPIO
 Definition of the lines in csv  
 - **SPI Bus:**  
-K_SPI		Select the used spi : 1: HSPI, 2: VSPI  
+K_SPI		Select the SPI host. On classic ESP32: 1=HSPI, 2=VSPI. Use the value shown by the target board example for ESP32-S3.
 P_MISO		Master Input, Slave Output    
 P_MOSI		Master Output, Slave Input   Named Data or SDA or D1 for oled  
 P_CLK		Master clock  Named SCL or SCK or D0 for oled  
@@ -136,8 +114,8 @@ P_I2S_BCLK		BCLK
 P_I2S_DATA		DATA  
 - **ADC keyboard:**  
 P_ADC_KBD		gpio32 to 39  or 255 if not used. 
-- **ADC Battery:**  
-P_ADC_BAT		gpio32 to 39  or 255 if not used. 
+- **ADC Battery:**
+P_ADC_BAT		ADC-capable GPIO, or 255 if not used.
 - **LCD Backlight:**   
 P_BACKLIGHT		GPIO of the hardware device.
 - **TOUCH SCREEN:**  
@@ -145,33 +123,37 @@ P_TOUCH_CS		GPIO of the t_cs pin of the touch or 255 if no screen
   Other pins are t_clk, t_din, t_do respectively the spi clk, mosi, miso. T_irq is not used.  
 - **LED GPIO**  
 P_LED_GPIO		GPIO of the status led  
-- **DEEP_SLEEP**
-P_SLEEP GPIO 	GPIO to enter Deep sleep if set to P_LEVEL_SLEEP  
-P_LEVEL_SLEEP	logical level to be set on P_SLEEP GPIO to enter deep_sleep mode.  
+- **DAC power control:**
+P_DAC           Optional DAC power-enable GPIO; 255 disables it.
+P_LEVEL_DAC     Active GPIO level for DAC power control.
+- **DEEP SLEEP**
+P_SLEEP         RTC-capable pin used as an external wake source
+P_LEVEL_SLEEP   Active sleep-trigger level
 
 ## OPTIONS
 - **LCD CONTROL**  
-O_LCD_TYPE		Type of lcd (see [addon.h](https://github.com/karawin/Ka-Radio32/blob/master/main/include/addon.h) file).  
-O_LCD_ROTA		Control the rotation of the LCD, 0 no rotation, 1: rotation.  
+O_LCD_TYPE		Display controller type; see [displays.md](displays.md).
+O_LCD_ROTA		Landscape direction: for color Ucglib displays, 0 selects 90° and 1 selects 270°; mono U8g2 uses the equivalent R0/R2 direction.
 O_LCD_OUT 		The tempo to light off the screen in seconds. 0 if no tempo. 
 O_LCD_STOP		The tempo to light off the screen on stop mode. 0 if no tempo  
-O_LCD_BLV		The percent of the backlight if hardware wired. range 0 to 100.
+O_LCD_BLV		Backlight percent, stored as `i32`; normal runtime range is 2 to 100.
 O_DDMM_FLAG		The format of the date to display 0:MMDD, 1:DDMM.  
+O_ESPLAY		Enable Esplay-specific controls (0/1).
 - **Buttons option**  
 O_BTN0			The active level of buttons: 0=LOW, 1:HIGH  ( 0=Default)  
 O_BTN1			The active level of buttons: 0=LOW, 1:HIGH  ( 0=Default)  
 - **Audio output**  
-O_AUDIO The initial Audio mode: 0=I2S (Default), 1=MERUS, 2=DAC, 3=PDM, 4=VS1053		
+O_AUDIO The initial audio mode: 0=I2S, 1=MERUS, 2=DAC, 3=PDM, 4=VS1053, 5=SPDIF, 6=I2S_32BIT.
 
 -------------------
 ## Special cases:
 -------------------
 ### GPIO
 
-- GPIOs 34 to 39 are input only pins.  
-These pins don’t have internal pull-ups or pull-down resistors.  
+- On classic ESP32, GPIOs 34 to 39 are input-only pins.
+These pins do not have internal pull-up or pull-down resistors.
 They can’t be used as outputs, so use these pins only as inputs or ADC usage.  
-- Digital to Analog Converter (DAC)  
+- Digital to Analog Converter (DAC) on classic ESP32
 There are 2 x 8 bits DAC channels on the ESP32 to convert digital signals into analog voltage signal outputs.  
 These are the DAC channels:  
 -    DAC1 (GPIO25)  
@@ -179,9 +161,9 @@ These are the DAC channels:
 
 ### SPI bus
 K_SPI,data,u8,2  
-- 1 is the spi HSPI_HOST  
-- 2 is the spi VSPI_HOST (default)  
-   The spi bus is initialized in any case. It used for the vs1053 and/or the LCD if needed.  
+- On classic ESP32, 1 is HSPI_HOST and 2 is VSPI_HOST (default).
+- On ESP32-S3, follow the target board example rather than assuming the classic host names.
+The SPI bus is initialized regardless of which SPI peripherals are enabled and is shared by the VS1053, display, and touch controller when present.
    Prefered gpio for the spi bus (IOMUX):  
    HSPI: SCLK=14, MISO=12, MOSI=13  
    VSPI: SCLK=18, MISO=19, MOSI=23  
@@ -189,9 +171,19 @@ If MISO is not used , it can be ignored by a 255 value.
 
 ### Encoders
 
-Two encoders maximum are supported, each with different actions:  
-Encoder0: the volume control and stations change when pushed and held,  
-Encoder1: the station control and volume change when pushed and held.  
+Two encoders maximum are supported. The physical encoder connected to each `P_ENC*` group gets a fixed role:
+
+- Encoder 0 (`VCTRL`) controls volume; held rotation activates station selection. When two encoders and a backlight GPIO are configured, this held-and-rotate function is brightness instead.
+- Encoder 1 controls stations; held rotation activates its secondary function (volume).
+
+Once a held-and-rotate secondary function is entered, it remains latched on its screen until timeout, even after the button is released.
+
+With one encoder, normal rotation uses the role assigned by its wiring:
+
+- wiring an encoder as Encoder 0 gives volume as the primary function and station selection on held rotation;
+- wiring it as Encoder 1 gives station selection as the primary function and volume on held rotation.
+
+A long click opens the action menu for brightness, sleep and mode toggle where available. With two encoders, the physical Encoder 0 retains deep-sleep action on long press, while Encoder 1 retains the mode-toggle/restart path where Bluetooth mode is enabled. Swapping the `P_ENC0_*` and `P_ENC1_*` wiring swaps these assignments as well.
 
 If P_ENC0_A = 255 the encoder (P_ENC0_A, P_ENC0_B, P_ENC0_BTN) is disabled (not used, the gpio's may be reused elsewhere).    
 If P_ENC1_A = 255 the encoder (P_ENC1_A, P_ENC1_B, P_ENC1_BTN) is disabled (not used, the gpio's may be reused elsewhere).  
@@ -234,25 +226,25 @@ If not used P_XCS must be set to 255. Gpio of P_RST P_XDCS P_DREQ may be reused 
 If IR remote control is not used P_IR_SIGNAL must be set to 255
 
 ### ADC keyboard
-If the ADC keyboard is missing, set P_ADC  to 255.  
-GPIO pin must be gpio32 to 39  or 255 if not used.   
+If the ADC keyboard is missing, set `P_ADC_KBD` to 255.
+On classic ESP32 the supported pins are GPIO32 to 39; for ESP32-S3 verify the selected pin is ADC-capable.
 Compatible with https://github.com/karawin/Ka-Radio/blob/master/Hardware/controles.pdf and the one found at https://www.drive2.ru/b/487463808323813881/  
 The stop button is replaced with "Toggle Time/Infos" and "start replaced with "Start/Stop"  
 The ESP32 ADC can be sensitive to noise leading to large discrepancies in ADC readings. To minimize noise, users may connect a 0.1uF capacitor to the ADC input pad in use
 
 ### ADC Battery
-If the ADC Battery hardware is missing, set P_BAT to 255
-The hardware must be as follow:  Gnd<---R1--- to P-BAT ---R2--->VBat 
+If the ADC battery hardware is missing, set `P_ADC_BAT` to 255.
+The hardware must be as follows: GND <---R1--- to the ADC battery pin ---R2---> VBat.
 with R1 = R2 >= 100000 ohms
 
 ### OLED
-If your B/W oled has an artefact on the left for type 0, change it to type 1 (command sys.lcd("1") or O_LCD_TYPE,data,u8,1  
+For display controller/type selection use `lcd.typ("x")` or `O_LCD_TYPE`; see [displays.md](displays.md). The numeric values 0 and 1 are different controller layouts, not a generic artefact toggle.
 
 ### Lcd backlight P_BACKLIGHT
 Thanks to Vadim Polyakovsky:
-> A small optional schematics update which allows to switch LCD backlight on and off in case of battery powered KaRadio. The switching off timeout in x sec could be defined by sys.lcdout("x") terminal command. The display and its' backlight will wake up automatically in case of new meta, encoder or IR event. This way the battery life on one charge will be extended. Obviously not needed for OLED displays and wall plug power socket operation. A software support is done by Jean-Pierre in the new custom.c file. A GPIO number could be chosen among not used ones and defined respectively. Enjoy! 
+> A small optional schematics update which allows to switch LCD backlight on and off in case of battery powered KaRadio. The switching off timeout in x sec can be defined with `lcd.out("x")`. The display and its' backlight will wake up automatically in case of new meta, encoder or IR event. This way the battery life on one charge will be extended. Obviously not needed for OLED displays and wall plug power socket operation. A software support is done by Jean-Pierre in the new custom.c file. A GPIO number could be chosen among not used ones and defined respectively. Enjoy!
  
-Additionally, a backlight value from 0 to 100 can be choosen with the O_LCD_BLV or the sys.lcdblv command.    
+Additionally, a backlight value can be chosen with `O_LCD_BLV` or `lcd.blv("x")`; the runtime command accepts 2 to 100.
 This external device turns off the LCD backlight in addition to the screen clear.    
 Usefull if a battery is used or you wish ESP to enter deep sleep
 If the hardware device is missing, set it to 255
@@ -290,13 +282,12 @@ If a sys. command changes the value in csv, the internal flashed bin of the csv 
 As long  the original bin is not flashed again, the internal value apply. 
 
 ### DEEP SLEEP
-Enter ESP32 Deep Sleep, and powerdown peripherals, when pin P_SLEEP GPIO is set to P_LEVEL_SLEEP - momentary switch is used in this fork (ie encoder button)
-Only GPIOs which have RTC functionality can be used: 0,2,4,12-15,25-27,32-39. And note that GPIO12 is a bootstrap pin, ESP32 might not even start up if GPIO12 is grounded.
-IR Key and console commands are also possible
+Deep sleep can be entered from the encoder action menu, IR, or a console command. `P_SLEEP` configures the external wake pin; it does not poll continuously to enter deep sleep. It must have RTC capability. On classic ESP32 the common RTC candidates are 0, 2, 4, 12-15, 25-27 and 32-39; verify ESP32-S3 support for the selected pin. GPIO12 is a bootstrap pin on classic ESP32 and may prevent boot if held to ground.
 Wake: 
-1. Ext0 set again to P_LEVEL_SLEEP (will abort deep sleep if the pin didn't return to inactive position) 
-2. Ext1 if IR is present and in RTC domain - assigned command detected (any traffic on IR pin will wake in low power mode to check incoming frame)
-3. timer - if `cli.wake("x")` is active during deep sleem it will wake ESP
+1. Ext0 from `P_SLEEP` returning to the wake level.
+2. Ext1 from an IR pin with RTC capability, followed by assigned wake-code detection.
+3. Persistent timer configured by `sys.wake("x")`; it is armed for the full `x` minutes when deep sleep starts. `sys.wake("0")` disables it.
+4. Legacy timer configured by `cli.wake("x")` or the WebUI starts counting immediately. If deep sleep begins before it expires, the remaining duration is transferred to the deep-sleep timer so the ESP wakes at the original deadline. If it expires while awake, the normal wake/playback action is executed.
 
 ---------------------
 3/ IR key definitions
@@ -316,36 +307,32 @@ Some samples are in the boards directory.
 
 Build the bin file
 ------------------
-1. Place the Ka-Radio32-master files in "your-user-name"/esp folder
-2. Place your modified csv file in the Ka-Radio32-master/boards folder
-
-3. Return to the msys32 window and navigate to the Ka-Radio32-master/boards folder
-
-4. Start the command : ./nvs_partition_generator.sh yourname[.csv] to generate build/yourname.bin
+1. Place the modified CSV file in `boards/`.
+2. From an ESP-IDF terminal, enter `boards/`.
+3. Run `./nvs_partition_generator.sh myboard.csv`, or use `nvs_partition.bat myboard.csv` on Windows.
 
 Result :   
-MINGW32 ~/esp/Ka-Radio32-master/boards  
-$ ./nvs_partition_generator.sh modified_adb  
-python ./nvs_partition_gen.py modified_adb.csv build/modified_adb.bin 0x2000  
-done  
+The generator is run from `boards/` and writes `build/myboard.bin` relative to that directory (that is, `boards/build/myboard.bin` from the repository root), with an NVS partition size of `0x3000`.
 
 
 ------------
 5/ Flash the bin
 ------------
-With ESP DOWNLOAD TOOL   
+With ESP DOWNLOAD TOOL:
 ![Screenshoot of download tool](https://raw.githubusercontent.com/karawin/Ka-Radio32/master/images/downloadtool32.jpg)
 
 
-or esptool.py command at address 0x3fd000 (for this port)  
+or, from the repository root:
 
-It seems that there is a problem with this ESP DOWNLOAD TOOL for flashing some never SOC's  
-In case of problem, you can try flash it with another bin (bootloader.bin or KaRadio32.bin) 
- or use esptool.py which works perfectly but building the whole command is annoing.
+```text
+esptool.py write_flash 0x3fd000 boards/build/myboard.bin
+```
 
-This binary is to flash one time and on each modification of the csv.
-  > Some hardware changes can be handled from console command (gpio assigment for some pins and display type)
+For current hardware configurations, prefer `esptool.py`; the flash address must match the selected partition table.
 
-Now you can enjoy the standart OTA. No needs to generate your own KaRadio32.bin.
+The hardware NVS binary is flashed once initially and again after changing the CSV. The firmware binary is separate and does not need to be generated by this board CSV step.
+  > Some hardware changes can be handled from console commands (for example selected GPIO assignments and display type).
 
-JP 2018/Adhelor 2026
+Firmware updates can then be installed with the normal build/OTA workflow.
+
+Based on Karawin's KaRadio hardware configuration and adapted for KaRadio32_4 by Adhelor.

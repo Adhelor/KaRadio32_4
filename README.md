@@ -192,7 +192,7 @@ The IR wake pin, when used, must also be within the RTC GPIO range.
 
 Sleep can also be triggered via an IR remote or terminal command.
 
-The existing `cli.sleep` / `cli.wake` commands and WebUI timers provide legacy playback timer operations. Their deep-sleep wake behavior is not documented as verified. Persistent system timers are available independently:
+The existing `cli.sleep` / `cli.wake` commands and WebUI timers start immediately. If deep sleep begins before a `cli.wake` deadline, its remaining time is transferred to the deep-sleep timer so the ESP wakes at the original deadline. Persistent system timers are available independently:
 
 - `sys.sleept("x")` starts counting when playback is inactive and enters deep sleep after `x` minutes without terminal, web, encoder, button, joystick, touch or IR activity; `0` disables it. In WebRadio mode an active stream blocks the timer; in Bluetooth mode an active A2DP connection blocks it, while Wi-Fi disconnection has no effect. The timer is suspended in AP/configuration mode;
 - `sys.wake("x")` sets a persistent deep-sleep timer wake for `x` minutes; the timer is armed when deep sleep starts and remains active alongside configured wake inputs; `0` disables it.
@@ -215,16 +215,21 @@ In the settings tab of the WebUI, there is a simple color scheme manager with a 
 
 <img width="722" height="384" alt="image" src="https://github.com/user-attachments/assets/f0ce7389-6af8-4406-8902-1b097411bae3" />
 
+ > Keep in mind that display initialization settings (such as gamma correction and panel-specific calibration) can alter how colors appear on the actual screen, so the preview is only approximate. If colors are way off, it's likely due to a configuration mismatch (i.e., RGB vs. BGR color order).
+
+
 ## 14. DISPLAY
+
+See [Display configuration](displays.md) for build selection, supported numeric controller types, GPIO requirements, runtime commands and backlight configuration.
 
 For color displays using ILI9341 or supported ST7789 variants, the Ucglib ESP32 HAL batches repeated pixels and command/data sequences and uses reusable buffers; compared with the original KaRadio32_4 HAL, it avoids a separate SPI transaction for every command/data byte. The smooth-scroll glyphs are rendered first to bitmap lines and then transferred with the bitmap path. These HAL and glyph-rendering changes reduced SPI transaction count enough to make smooth scrolling and the time-screen level meter practical. On the main screen, bitmap-backed ICY text shifts by one pixel at a nominal 30 ms refresh interval. All screens have an upper status bar. The main and time screens additionally show codec information, sample rate and the bitrate measured during playback in that bar (for variable bitrate, a VBR tag is shown instead of a numeric value). The source-declared bitrate remains available in the WebUI. HLS carrying AAC is identified as AAC and does not use a separate HLS glyph. The two-channel level meter is available on the time screen for these color displays.
  > On aptX bitrate is not provided so `--k` is displayed instead (this is also displayed on all other codecs before real bitrate is calculated).
  
 ## 15. WebRadio
 
-This build uses the same `webstation.txt` structure as the original Karawin project, so you can easily import your favorites. However, since this version supports AAC HLS streams, you can also add some links that were not supported in the original build.
+This build retains the original Karawin `webstation.txt` format for easy favorite imports, while adding support for AAC HLS streams. It also includes a basic M3U/M3U8/PLS playlist parser for external sources and built-in station search powered by Radio Browser (`all.api.radio-browser.info`).
 
-> A great search engine for finding radio streams is available at [fmstream.org](https://fmstream.org).
+> A great search engine for finding radio streams is also available at [fmstream.org](https://fmstream.org).
 
 ## 16. FUTURE
 

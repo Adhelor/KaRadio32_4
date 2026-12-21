@@ -1730,7 +1730,7 @@ void clientTask(void *pvParams)
 	spiRamFifoInit();
 
 	if (strlen(g_device->ua) == 0)
-		strcpy(g_device->ua, "Karadio32/2.0");
+		strcpy(g_device->ua, "Karadio32/2.4");
 	strcpy(userAgent, g_device->ua);
 	//----------------------------------------------------------------------
 	/* Initialize wolfSSL */

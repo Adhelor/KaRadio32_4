@@ -1246,13 +1246,15 @@ static void handlePOST(char *name, char *data, int data_size, int conn)
 			{
 				if (aua == NULL)
 				{
-					aua = inmalloc(12);
+					aua = inmalloc(sizeof("Karadio32/2.4"));
 					strcpy(aua, "Karadio32/2.4");
 				}
 			}
 			if (aua != NULL)
 			{
-				if ((strcmp(g_device->ua, aua) != 0) && (strcmp(aua, "undefined") != 0))
+				if (strlen(aua) < USERAGLEN &&
+					(strcmp(g_device->ua, aua) != 0) &&
+					(strcmp(aua, "undefined") != 0))
 				{
 					strcpy(g_device->ua, aua);
 					changed = true;
@@ -1612,6 +1614,15 @@ void serverclientTask(void *pvParams)
 	if (header_end == NULL)
 	{
 		ESP_LOGE(TAG, "request headers too large");
+		goto close;
+	}
+
+	// --- firmware version ---
+	if (strstr(buf, "GET /version"))
+	{
+		char version[40];
+		snprintf(version, sizeof(version), "V%s R%s", RELEASE, REVISION);
+		respOk(client_sock, version);
 		goto close;
 	}
 

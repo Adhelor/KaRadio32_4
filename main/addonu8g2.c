@@ -703,6 +703,20 @@ void lcd_initU8g2(uint8_t *lcd_type)
 			u8g2_esp32_i2c_byte_cb,
 			u8g2_esp32_gpio_and_delay_cb); // init u8g2 structure
 		break;
+	case LCD_I2C_SSD1306NN:
+		u8g2_Setup_ssd1306_i2c_128x64_noname_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_i2c_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
+	case LCD_I2C_SSD1306:
+		u8g2_Setup_ssd1306_i2c_128x64_vcomh0_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_i2c_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
 	case LCD_I2C_SSD1309:
 		u8g2_Setup_ssd1309_i2c_128x64_noname2_2(
 			&u8g2,
@@ -739,7 +753,35 @@ void lcd_initU8g2(uint8_t *lcd_type)
 			u8g2_esp32_i2c_byte_cb,
 			u8g2_esp32_gpio_and_delay_cb); // init u8g2 structure
 		break;
-        
+	case LCD_SPI_SSD1306NN:
+		u8g2_Setup_ssd1306_128x64_noname_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_spi_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
+	case LCD_SPI_SSD1306:
+		u8g2_Setup_ssd1306_128x32_univision_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_spi_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
+	case LCD_SPI_SSD1309:
+		u8g2_Setup_ssd1309_128x64_noname2_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_spi_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
+	case LCD_SPI_SSD1309NN:
+		u8g2_Setup_ssd1309_128x64_noname0_2(
+			&u8g2,
+			rotat,
+			u8g2_esp32_spi_byte_cb,
+			u8g2_esp32_gpio_and_delay_cb);
+		break;
+	case LCD_SPI_ST7565_ZOLEN:
 		u8g2_Setup_st7565_zolen_128x64_2(
 			&u8g2,
 			rotat,
