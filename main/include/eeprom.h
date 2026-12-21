@@ -52,6 +52,7 @@
 #define AUDIO_METER_SETTINGS_MAGIC 0xA7
 #define ENCODER_PULL_SETTINGS_MAGIC 0xA55A
 #define DEEP_SLEEP_SETTINGS_MAGIC 0xD351A55A
+#define BATTERY_SETTINGS_MAGIC 0xBA771E55
 #define ENC_PULL_NONE 0
 #define ENC_PULL_UP 1
 #define ENC_PULL_DOWN 2
@@ -136,6 +137,10 @@ struct device_settings {
 	uint32_t deep_sleep_idle_minutes;
 	uint32_t deep_sleep_wake_minutes;
 	uint32_t deep_sleep_settings_magic;
+	uint16_t battery_multiplier100;
+	uint16_t battery_empty_mv;
+	uint16_t battery_full_mv;
+	uint32_t battery_settings_magic;
 };// Device_Settings;
 
 struct shoutcast_info {

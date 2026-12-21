@@ -112,8 +112,8 @@ P_IR_SIGNAL		ir Y Signal
 P_I2S_LRCK		LRCK  
 P_I2S_BCLK		BCLK  
 P_I2S_DATA		DATA  
-- **ADC keyboard:**  
-P_ADC_KBD		gpio32 to 39  or 255 if not used. 
+- **ADC keyboard:**
+P_ADC_KBD		ADC-capable GPIO, or 255 if not used.
 - **ADC Battery:**
 P_ADC_BAT		ADC-capable GPIO, or 255 if not used.
 - **LCD Backlight:**   
@@ -128,7 +128,7 @@ P_DAC           Optional DAC power-enable GPIO; 255 disables it.
 P_LEVEL_DAC     Active GPIO level for DAC power control.
 - **DEEP SLEEP**
 P_SLEEP         RTC-capable pin used as an external wake source
-P_LEVEL_SLEEP   Active sleep-trigger level
+P_LEVEL_SLEEP   Active momentary-switch level, used to wake
 
 ## OPTIONS
 - **LCD CONTROL**  
@@ -150,9 +150,18 @@ O_AUDIO The initial audio mode: 0=I2S, 1=MERUS, 2=DAC, 3=PDM, 4=VS1053, 5=SPDIF,
 -------------------
 ### GPIO
 
+Board examples in `boards/` are complete NVS CSV templates. Keep the first
+`key,type,encoding,value` header and the required namespace rows
+(`label_space`, `gpio_space`, `option_space`, and `custom_ir_space`). Empty
+lines are not accepted by the NVS CSV generator, and older upstream board
+examples may need those structural lines restored before use.
+
 - On classic ESP32, GPIOs 34 to 39 are input-only pins.
 These pins do not have internal pull-up or pull-down resistors.
 They can’t be used as outputs, so use these pins only as inputs or ADC usage.  
+- PSRAM reserves some GPIOs for the chip-internal memory bus. Such pins must not be reused for peripherals, including on devices with embedded/octal PSRAM.
+- This is especially important on ESP32-S3 devboards with 8 MB octal PSRAM: GPIO35, GPIO36 and GPIO37 are used by the PSRAM interface and are not available for normal wiring.
+- ESP32-S3 has additional GPIO restrictions and boot/flash dependencies, so verify the exact module pinout before assigning hardware. Reference: https://github.com/atomic14/esp32-s3-pinouts
 - Digital to Analog Converter (DAC) on classic ESP32
 There are 2 x 8 bits DAC channels on the ESP32 to convert digital signals into analog voltage signal outputs.  
 These are the DAC channels:  
@@ -228,14 +237,61 @@ If IR remote control is not used P_IR_SIGNAL must be set to 255
 ### ADC keyboard
 If the ADC keyboard is missing, set `P_ADC_KBD` to 255.
 On classic ESP32 the supported pins are GPIO32 to 39; for ESP32-S3 verify the selected pin is ADC-capable.
-Compatible with https://github.com/karawin/Ka-Radio/blob/master/Hardware/controles.pdf and the one found at https://www.drive2.ru/b/487463808323813881/  
+Compatible with https://github.com/karawin/Ka-Radio/blob/master/Hardware/controles.pdf
 The stop button is replaced with "Toggle Time/Infos" and "start replaced with "Start/Stop"  
 The ESP32 ADC can be sensitive to noise leading to large discrepancies in ADC readings. To minimize noise, users may connect a 0.1uF capacitor to the ADC input pad in use
 
 ### ADC Battery
 If the ADC battery hardware is missing, set `P_ADC_BAT` to 255.
-The hardware must be as follows: GND <---R1--- to the ADC battery pin ---R2---> VBat.
-with R1 = R2 >= 100000 ohms
+The default software model is for a single-cell Li-ion battery: multiplier
+2.00, empty 3050 mV and full 4200 mV. These values can be changed permanently:
+
+```text
+bat.mul("2.00")
+bat.min("3050")
+bat.max("4200")
+```
+
+Commands without an argument display the current value. The default circuit
+uses two equal resistors, for example 100 kOhm each, in this form:
+
+```text
+GND --- R1 --- ADC input --- R2 --- VBat
+R1 = R2
+```
+
+This default equal-resistor divider is for the 1S model. Do not reuse it
+unchanged for a 2S/3S pack or another battery chemistry.
+
+The battery channel uses ADC1, 12-bit resolution and 12 dB attenuation. The
+nominal full input range is approximately 0-3.1/3.3 V, but the most useful,
+linear region is preferably kept around 0.15-2.45 V rather than close to the
+rails. A practical target is about 2.0-2.4 V at maximum pack voltage.
+
+For a simple divider:
+
+```text
+Vadc = Vbat * R1 / (R1 + R2)
+bat.mul = (R1 + R2) / R1 = Vbat / Vadc
+R2 = R1 * (bat.mul - 1)
+```
+
+Use 1% resistors or better. A 100 nF capacitor from ADC input to ground helps
+both noise and ADC sample settling. Avoid long unshielded wiring. Very high
+divider resistance can increase leakage and settling errors, so verify the
+selected values against a multimeter reading.
+
+Typical examples:
+
+| Pack | Expected full voltage | Divider | Approx. ADC at full | `bat.min` / `bat.max` example |
+| --- | ---: | --- | ---: | --- |
+| 1S Li-ion | 4.2 V | R1=100k, R2=100k, `bat.mul("2.00")` | 2.10 V | 3050 / 4200 mV |
+| 2S Li-ion | 8.4 V | R1=100k, R2=250k, `bat.mul("3.50")` | 2.40 V | 6100 / 8400 mV |
+| 3S Li-ion | 12.6 V | R1=47k, R2=200k, `bat.mul("5.25")` | 2.40 V | 9150 / 12600 mV |
+
+The listed `bat.min`/`bat.max` values are examples and should be adjusted to
+the chemistry, discharge cutoff and desired display behavior. `bat.min` and
+`bat.max` are battery-pack voltages, not ADC-pin voltages.
 
 ### OLED
 For display controller/type selection use `lcd.typ("x")` or `O_LCD_TYPE`; see [displays.md](displays.md). The numeric values 0 and 1 are different controller layouts, not a generic artefact toggle.
@@ -283,8 +339,9 @@ As long  the original bin is not flashed again, the internal value apply.
 
 ### DEEP SLEEP
 Deep sleep can be entered from the encoder action menu, IR, or a console command. `P_SLEEP` configures the external wake pin; it does not poll continuously to enter deep sleep. It must have RTC capability. On classic ESP32 the common RTC candidates are 0, 2, 4, 12-15, 25-27 and 32-39; verify ESP32-S3 support for the selected pin. GPIO12 is a bootstrap pin on classic ESP32 and may prevent boot if held to ground.
+The external control is designed for a momentary switch, such as an encoder button. The same physical control and `P_LEVEL_SLEEP` configuration are used for the sleep interaction and later wake. For an active-low encoder button this means `P_LEVEL_SLEEP=0`: a click requests sleep and a later click wakes the ESP. Before entering deep sleep the firmware stabilizes/checks the wake line so it does not enter sleep while the wake condition is already active. Do not configure separate sleep and wake GPIOs for the same momentary control.
 Wake: 
-1. Ext0 from `P_SLEEP` returning to the wake level.
+1. Ext0 from `P_SLEEP`.
 2. Ext1 from an IR pin with RTC capability, followed by assigned wake-code detection.
 3. Persistent timer configured by `sys.wake("x")`; it is armed for the full `x` minutes when deep sleep starts. `sys.wake("0")` disables it.
 4. Legacy timer configured by `cli.wake("x")` or the WebUI starts counting immediately. If deep sleep begins before it expires, the remaining duration is transferred to the deep-sleep timer so the ESP wakes at the original deadline. If it expires while awake, the normal wake/playback action is executed.

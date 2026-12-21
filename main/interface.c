@@ -179,6 +179,10 @@ Encoder pull settings take effect after restart.\r\n\
 Sleep input\r\n\
 sleep.io and sleep.io(\"x\"): Display or change the deep-sleep GPIO (255 = none).\r\n\
 sleep.lvl and sleep.lvl(\"0|1\"): Display or change the sleep trigger level.\r\n\
+Battery\r\n\
+bat.mul and bat.mul(\"x\"): Display or set the ADC divider multiplier (default 2.00).\r\n\
+bat.min and bat.min(\"x\"): Display or set empty voltage in mV (default 3050).\r\n\
+bat.max and bat.max(\"x\"): Display or set full voltage in mV (default 4200).\r\n\
 UI\r\n\
 ui.slm and ui.slm(\"0|1\"): Display or hide the stereo level meter.\r\n\
 DAC\r\n\
@@ -1834,6 +1838,7 @@ void syssota(char *s)
 			kprintf("##OTA Security PIN cannot be enabled without LCD#\r\n");
 		}
 	}
+
 	else
 	{
 		g_device->sOTA = false;
@@ -1841,6 +1846,117 @@ void syssota(char *s)
 	}
 	saveDeviceSettings(g_device);
 	syssota((char *)"");
+}
+
+void initBatterySettings(void)
+{
+	if (g_device == NULL)
+		return;
+	if (g_device->battery_settings_magic == BATTERY_SETTINGS_MAGIC &&
+		g_device->battery_multiplier100 > 0 &&
+		g_device->battery_empty_mv < g_device->battery_full_mv)
+		return;
+
+	g_device->battery_multiplier100 = 200;
+	g_device->battery_empty_mv = 3050;
+	g_device->battery_full_mv = 4200;
+	g_device->battery_settings_magic = BATTERY_SETTINGS_MAGIC;
+	saveDeviceSettings(g_device);
+}
+
+uint16_t getBatteryMultiplier100(void)
+{
+	return g_device != NULL && g_device->battery_settings_magic == BATTERY_SETTINGS_MAGIC
+			   ? g_device->battery_multiplier100
+			   : 200;
+}
+
+uint16_t getBatteryEmptyMv(void)
+{
+	return g_device != NULL && g_device->battery_settings_magic == BATTERY_SETTINGS_MAGIC
+			   ? g_device->battery_empty_mv
+			   : 3050;
+}
+
+uint16_t getBatteryFullMv(void)
+{
+	return g_device != NULL && g_device->battery_settings_magic == BATTERY_SETTINGS_MAGIC
+			   ? g_device->battery_full_mv
+			   : 4200;
+}
+
+static bool getBatteryCommandValue(char *s, double *value)
+{
+	char *start = strstr(s, parslashquote);
+	if (start == NULL)
+		return false;
+	char *end = strstr(start + 2, parquoteslash);
+	if (end == NULL)
+		return false;
+	char *numberEnd;
+	double parsed = strtod(start + 2, &numberEnd);
+	if (numberEnd != end)
+		return false;
+	*value = parsed;
+	return true;
+}
+
+static void batteryMultiplierCommand(char *s)
+{
+	double value;
+	if (strstr(s, parslashquote) == NULL)
+	{
+		kprintf("##BAT.MUL#: %u.%02u\r\n",
+				(unsigned)(getBatteryMultiplier100() / 100),
+				(unsigned)(getBatteryMultiplier100() % 100));
+		return;
+	}
+	if (!getBatteryCommandValue(s, &value))
+	{
+		kprintf(stritCMDERROR);
+		return;
+	}
+	uint32_t multiplier = (uint32_t)(value * 100.0 + 0.5);
+	if (multiplier == 0 || multiplier > UINT16_MAX)
+	{
+		kprintf(stritCMDERROR);
+		return;
+	}
+	initBatterySettings();
+	g_device->battery_multiplier100 = (uint16_t)multiplier;
+	saveDeviceSettings(g_device);
+	batteryMultiplierCommand((char *)"");
+}
+
+static void batteryThresholdCommand(char *s, bool full)
+{
+	double value;
+	uint16_t other = full ? getBatteryEmptyMv() : getBatteryFullMv();
+	if (strstr(s, parslashquote) == NULL)
+	{
+		kprintf(full ? "##BAT.MAX#: %u mV\r\n" : "##BAT.MIN#: %u mV\r\n",
+				(unsigned)(full ? getBatteryFullMv() : getBatteryEmptyMv()));
+		return;
+	}
+	if (!getBatteryCommandValue(s, &value))
+	{
+		kprintf(stritCMDERROR);
+		return;
+	}
+	uint32_t millivolts = (uint32_t)value;
+	if (value < 0 || value != millivolts || millivolts > UINT16_MAX ||
+		(full && millivolts <= other) || (!full && millivolts >= other))
+	{
+		kprintf(stritCMDERROR);
+		return;
+	}
+	initBatterySettings();
+	if (full)
+		g_device->battery_full_mv = (uint16_t)millivolts;
+	else
+		g_device->battery_empty_mv = (uint16_t)millivolts;
+	saveDeviceSettings(g_device);
+	batteryThresholdCommand((char *)"", full);
 }
 
 // mode of the led indicator. Blink or play/stop
@@ -2364,6 +2480,17 @@ void checkCommand(int size, char *s)
 			syssleepio(tmp);
 		else if (startsWith("lvl", tmp + 6))
 			syssleeplvl(tmp);
+		else
+			printInfo(tmp);
+	}
+	else if (startsWith("bat.", tmp))
+	{
+		if (startsWith("mul", tmp + 4))
+			batteryMultiplierCommand(tmp);
+		else if (startsWith("min", tmp + 4))
+			batteryThresholdCommand(tmp, false);
+		else if (startsWith("max", tmp + 4))
+			batteryThresholdCommand(tmp, true);
 		else
 			printInfo(tmp);
 	}

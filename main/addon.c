@@ -1231,13 +1231,13 @@ void adcBatLoop()
 			adc_value /= 2;
 		}
 
-		const uint32_t Vs = adc_value * 2;
+		const uint32_t voltageMv = (adc_value * getBatteryMultiplier100()) / 100;
+		const int32_t fullVoltage = getBatteryFullMv();
+		const int32_t emptyVoltage = getBatteryEmptyMv();
 
-		const uint32_t FullVoltage = 4200;
-		const uint32_t EmptyVoltage = 3050;
-
-		out_state.millivolts = (int)(Vs * 1000);
-		out_state.percentage = (int)((Vs - EmptyVoltage) / (FullVoltage - EmptyVoltage) * 100);
+		out_state.millivolts = (int)voltageMv;
+		out_state.percentage = (int)(((int32_t)voltageMv - emptyVoltage) * 100) /
+							  (fullVoltage - emptyVoltage);
 		ESP_LOGD(TAG, "ADC Batt: %d%%, millivolt: %d, Sample: %d, Value: %d ", out_state.percentage, out_state.millivolts, adcSample, adc_value);
 
 		if (out_state.percentage > 100)
