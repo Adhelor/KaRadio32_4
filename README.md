@@ -222,7 +222,7 @@ For color displays using ILI9341 or supported ST7789 variants, the Ucglib ESP32 
  
 ## 15. WebRadio
 
-This build uses the same `webstation.txt` structure as the original Karawin project, so you can easily import your favorites. However, since this version supports AAC HLS and HTTPS streams, you can also add many links that were not supported in the original build.
+This build uses the same `webstation.txt` structure as the original Karawin project, so you can easily import your favorites. However, since this version supports AAC HLS streams, you can also add some links that were not supported in the original build.
 
 > A great search engine for finding radio streams is available at [fmstream.org](https://fmstream.org).
 
